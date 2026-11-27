@@ -1,4 +1,4 @@
-import { makeSprite } from '../gfx/pixelart';
+import { makeSprite, mirror } from '../gfx/pixelart';
 import * as art from './tileArt';
 
 export const TILE = 16;
@@ -21,7 +21,7 @@ const kFloor = s('kitchen floor', art.KITCHEN_FLOOR);
 const kWall = s('kitchen wall', art.KITCHEN_WALL);
 
 // Map legend: one character per tile in the map files.
-// Dining hall: W wall, w window, K door, . floor, T table, c chair, P plant, E mat
+// Dining hall: W wall, w window, K door, . floor, T table, [ ] chairs (left/right of a table), P plant, E mat
 // Kitchen:     X wall, , floor, F fridge, G grill, C counter
 export const TILES: Record<string, TileDef> = {
   '.': { sprite: floor, solid: false },
@@ -29,7 +29,10 @@ export const TILES: Record<string, TileDef> = {
   w: { under: wall, sprite: s('window', art.WINDOW), solid: true, wall: true },
   K: { under: wall, sprite: s('door', art.DOOR), solid: false, wall: true },
   T: { under: floor, sprite: s('table', art.TABLE), solid: true },
-  c: { under: floor, sprite: s('chair', art.CHAIR), solid: true },
+  // Chairs face the table. Not solid: customers sit on them, and nobody
+  // should get stuck behind one.
+  '[': { under: floor, sprite: s('chair left', art.CHAIR), solid: false },
+  ']': { under: floor, sprite: s('chair right', mirror(art.CHAIR)), solid: false },
   P: { under: floor, sprite: s('plant', art.PLANT), solid: true },
   E: { under: floor, sprite: s('mat', art.MAT), solid: false },
 

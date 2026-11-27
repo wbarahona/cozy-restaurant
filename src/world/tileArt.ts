@@ -114,21 +114,22 @@ export const TABLE = [
 ];
 
 export const CHAIR = [
+  // Seen from the side, backrest on the left (sits facing right).
   '................',
   '................',
-  '................',
-  '................',
-  '................',
-  '....oooooooo....',
-  '...osssssssso...',
-  '...orrrrrrrro...',
-  '...orrrrrrrro...',
+  '...ooo..........',
+  '...omo..........',
+  '...omo..........',
+  '...omo..........',
+  '...omo..........',
+  '...omoooooooo...',
+  '...omssssssso...',
+  '...omrrrrrrro...',
   '...onnnnnnnno...',
   '...oooooooooo...',
-  '....on....no....',
-  '....on....no....',
-  '....oo....oo....',
-  '................',
+  '...on......no...',
+  '...on......no...',
+  '...oo......oo...',
   '................',
 ];
 
@@ -236,4 +237,46 @@ export const COUNTER = [
   'oeeeeeeeeeeeeeeo',
   'oooooooooooooooo',
   '................',
+];
+
+// ---------- Swinging door animation ----------
+// The panel swings toward the hinge (left), revealing the kitchen floor behind.
+// Same frame/edges as DOOR so the frames line up exactly.
+
+export const DOOR_AJAR = [
+  '.dddddddddddddd.',
+  '.dfffffffyyyyyd.',
+  '.dfffffffyyyyyd.',
+  '.dffoooffyyyyyd.',
+  '.dffohoffyyyyyd.',
+  '.dffogoffyyyyyd.',
+  '.dffogoffyyyyyd.',
+  '.dffoooffyyyyyd.',
+  '.dfffffffxxxxxd.',
+  '.deeeeeeexxxxxd.',
+  '.dfffffffxxxxxd.',
+  '.dfffffffxxxxxd.',
+  '.dfffffffxxxxxd.',
+  '.dfffffffxxxxxd.',
+  '.dfffffffxxxxxd.',
+  '.dfffffffxxxxxd.',
+];
+
+export const DOOR_OPEN = [
+  '.dddddddddddddd.',
+  '.dfexxxxyyyyyyd.',
+  '.dfexxxxyyyyyyd.',
+  '.dfexxxxyyyyyyd.',
+  '.dfexxxxyyyyyyd.',
+  '.dfexxxxyyyyyyd.',
+  '.dfexxxxyyyyyyd.',
+  '.dfexxxxyyyyyyd.',
+  '.dfeyyyyxxxxxxd.',
+  '.dfeyyyyxxxxxxd.',
+  '.dfeyyyyxxxxxxd.',
+  '.dfeyyyyxxxxxxd.',
+  '.dfeyyyyxxxxxxd.',
+  '.dfeyyyyxxxxxxd.',
+  '.dfeyyyyxxxxxxd.',
+  '.dfeyyyyxxxxxxd.',
 ];

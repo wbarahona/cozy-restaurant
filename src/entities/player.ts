@@ -28,6 +28,8 @@ export class Player {
   facing: Dir = 'down';
   /** The tile the player tapped (shown with a marker until we arrive). */
   tapped: Pt | null = null;
+  /** Called when a walk ends; `faced` is the tapped object we turned to, if any. */
+  onArrive: ((faced: Pt | null) => void) | null = null;
 
   private route: Pt[] = [];
   private faceOnArrival: Pt | null = null;
@@ -76,9 +78,11 @@ export class Player {
 
     if (this.route.length === 0) {
       // Arrived: turn toward the tapped object (table, stove...) if there is one.
-      if (this.faceOnArrival) this.facing = dirTo(this, this.faceOnArrival);
+      const faced = this.faceOnArrival;
+      if (faced) this.facing = dirTo(this, faced);
       this.tapped = null;
       this.faceOnArrival = null;
+      this.onArrive?.(faced);
       return false;
     }
 

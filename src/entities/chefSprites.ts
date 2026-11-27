@@ -1,12 +1,10 @@
-import { makeSprite } from '../gfx/pixelart';
+import { makeSprite, mirror } from '../gfx/pixelart';
 import * as art from './chefArt';
 
 export type Dir = 'down' | 'up' | 'left' | 'right';
 
 /** frames[dir] = [standing, step A, step B] */
 export type WalkFrames = Record<Dir, HTMLCanvasElement[]>;
-
-const mirror = (rows: readonly string[]) => rows.map((r) => [...r].reverse().join(''));
 
 function walkFrames(name: string, body: readonly string[]) {
   return [art.LEGS_STAND, art.LEGS_STEP_A, art.LEGS_STEP_B].map((legs, i) =>

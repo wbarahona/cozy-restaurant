@@ -2,70 +2,54 @@ import './reset.css';
 import './base.css';
 import './game.css';
 
-import { createScreen, VIEW_W, VIEW_H } from './engine/screen';
+import { createScreen } from './engine/screen';
 import { startLoop } from './engine/loop';
 import { listenPointer } from './engine/input';
+import { beep, unlockAudio } from './engine/audio';
+import type { Scene } from './engine/scene';
+import { UI } from './ui/ui';
 import { TileMap } from './world/tilemap';
-import { TILE } from './world/tiles';
 import { restaurant } from './world/maps/restaurant';
-import { makeChefFrames } from './entities/chefSprites';
-import { Player } from './entities/player';
-import { Collision } from './world/collision';
+import { Kitchen } from './kitchen/model';
+import { WorldScene } from './scenes/world';
+import { StoveScene } from './scenes/stove';
+import { CounterScene } from './scenes/counter';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
-const { canvas, ctx } = createScreen(app);
+const { canvas, ctx, ui: uiRoot } = createScreen(app);
+const ui = new UI(uiRoot);
+
 const map = new TileMap(restaurant);
-const collision = new Collision(map);
-const chef = new Player(3, 10, makeChefFrames(), collision);
-collision.add(chef);
+const kitchen = new Kitchen(map);
 
-// No camera yet: just center the restaurant on screen.
-const offsetX = Math.floor((VIEW_W - map.image.width) / 2);
-const offsetY = Math.floor((VIEW_H - map.image.height) / 2);
-
-const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
-
-// Tap/drag anywhere: walk to that tile, or next to it if it's solid.
-listenPointer(app, canvas, (px, py) => {
-  const tx = clamp(Math.floor((px - offsetX) / TILE), 0, map.width - 1);
-  const ty = clamp(Math.floor((py - offsetY) / TILE), 0, map.height - 1);
-  chef.goTo(tx, ty);
-});
-
-let time = 0;
-
-function drawTargetMarker(x: number, y: number) {
-  // Four little blinking corners around the destination tile.
-  if (Math.floor(time * 4) % 2) return;
-  const px = offsetX + x * TILE;
-  const py = offsetY + y * TILE;
-  ctx.fillStyle = '#fff8e7';
-  for (const [cx, cy] of [
-    [0, 0],
-    [TILE - 2, 0],
-    [0, TILE - 2],
-    [TILE - 2, TILE - 2],
-  ]) {
-    ctx.fillRect(px + cx, py + cy, 2, 2);
-  }
+let scene: Scene;
+function go(next: Scene) {
+  ui.clear();
+  scene = next;
+  next.enter?.();
 }
 
+const backToWorld = () => go(world);
+const world: WorldScene = new WorldScene(map, kitchen, ui, {
+  openStove: (stove) => go(new StoveScene(kitchen, stove, ui, backToWorld)),
+  openCounter: (counter) => go(new CounterScene(kitchen, counter, ui, backToWorld)),
+});
+go(world);
+
+listenPointer(app, canvas, () => scene, unlockAudio);
+
+// The kitchen keeps running whatever screen is open (patties keep cooking).
+let alarmCooldown = 0;
 startLoop(
   (dt) => {
-    time += dt;
-    chef.update(dt);
+    kitchen.update(dt);
+    alarmCooldown -= dt;
+    if (kitchen.burning && alarmCooldown <= 0) {
+      beep(2093);
+      setTimeout(() => beep(1568), 120);
+      alarmCooldown = 0.7;
+    }
+    scene.update(dt);
   },
-  () => {
-    ctx.fillStyle = '#1b1b1f';
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    ctx.drawImage(map.image, offsetX, offsetY);
-
-    if (chef.tapped) drawTargetMarker(chef.tapped.x, chef.tapped.y);
-
-    ctx.drawImage(
-      chef.sprite,
-      Math.round(offsetX + chef.drawX * TILE),
-      Math.round(offsetY + chef.drawY * TILE),
-    );
-  },
+  () => scene.render(ctx),
 );

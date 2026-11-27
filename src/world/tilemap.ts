@@ -37,6 +37,20 @@ export class TileMap {
     return TILES[this.rows[y][x]];
   }
 
+  /** The map character at a tile (undefined off-map). */
+  charAt(x: number, y: number): string | undefined {
+    return this.rows[y]?.[x];
+  }
+
+  /** Every tile position using the given map character. */
+  positionsOf(ch: string): { x: number; y: number }[] {
+    const out: { x: number; y: number }[] = [];
+    this.rows.forEach((row, y) => {
+      for (let x = 0; x < row.length; x++) if (row[x] === ch) out.push({ x, y });
+    });
+    return out;
+  }
+
   /** Off-map counts as solid so nobody walks out of the room. */
   isSolid(x: number, y: number): boolean {
     return this.tileAt(x, y)?.solid ?? true;

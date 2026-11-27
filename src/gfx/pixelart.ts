@@ -32,3 +32,6 @@ export function makeSprite(
 
   return canvas;
 }
+
+/** Flip string-grid art horizontally (e.g. left-facing → right-facing). */
+export const mirror = (rows: readonly string[]) => rows.map((r) => [...r].reverse().join(''));

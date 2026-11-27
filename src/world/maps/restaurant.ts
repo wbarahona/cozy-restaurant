@@ -13,9 +13,9 @@ export const restaurant: MapData = {
     ',,,,,,,',
     'WWWKWWW', // dividing wall + door
     'P.....P', // dining hall
-    'cTc.cTc', // 4 tables, 2 chairs each
+    '[T].[T]', // 4 tables, 2 chairs each
     '.......',
-    'cTc.cTc',
+    '[T].[T]',
     '.......',
     '..EEE..', // entrance
   ],

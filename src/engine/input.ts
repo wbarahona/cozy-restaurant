@@ -1,31 +1,44 @@
 import { VIEW_W, VIEW_H } from './screen';
 
+export interface PointerHandler {
+  down(x: number, y: number): void;
+  move(x: number, y: number): void;
+  up(x: number, y: number): void;
+}
+
 /**
- * Calls `onPoint` with game-pixel coordinates when the player touches or
- * clicks, and keeps calling it while the finger drags. Listens on `area`
- * (the whole page) so taps on the letterbox bars still count.
+ * Forwards touch/mouse to `target()` (the active scene) in game-pixel
+ * coordinates. Listens on `area` (the whole page) so the letterbox bars
+ * count too. Only one finger is tracked at a time.
  */
 export function listenPointer(
   area: HTMLElement,
   canvas: HTMLCanvasElement,
-  onPoint: (x: number, y: number) => void,
+  target: () => PointerHandler,
+  onAnyDown?: () => void,
 ) {
-  let down = false;
+  let active: number | null = null;
 
-  const emit = (e: PointerEvent) => {
+  const pos = (e: PointerEvent): [number, number] => {
     const r = canvas.getBoundingClientRect();
-    onPoint(((e.clientX - r.left) / r.width) * VIEW_W, ((e.clientY - r.top) / r.height) * VIEW_H);
+    return [((e.clientX - r.left) / r.width) * VIEW_W, ((e.clientY - r.top) / r.height) * VIEW_H];
   };
 
   area.addEventListener('pointerdown', (e) => {
-    down = true;
+    if (active !== null) return;
+    active = e.pointerId;
     area.setPointerCapture(e.pointerId);
-    emit(e);
+    onAnyDown?.();
+    target().down(...pos(e));
   });
   area.addEventListener('pointermove', (e) => {
-    if (down) emit(e);
+    if (e.pointerId === active) target().move(...pos(e));
   });
-  const up = () => (down = false);
-  area.addEventListener('pointerup', up);
-  area.addEventListener('pointercancel', up);
+  const end = (e: PointerEvent) => {
+    if (e.pointerId !== active) return;
+    active = null;
+    target().up(...pos(e));
+  };
+  area.addEventListener('pointerup', end);
+  area.addEventListener('pointercancel', end);
 }
