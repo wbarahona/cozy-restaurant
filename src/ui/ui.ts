@@ -6,6 +6,7 @@ export const gp = (n: number) => `calc(var(--px) * ${n})`;
  * Each scene adds its elements on enter; they're wiped on scene change.
  */
 import { Hud } from './hud';
+import { sfx } from '../engine/audio';
 
 export class UI {
   /** The top bar (money, clock, view switch). Survives scene changes. */
@@ -36,6 +37,7 @@ export class UI {
     b.addEventListener('pointerdown', (e) => e.stopPropagation());
     b.addEventListener('click', (e) => {
       e.stopPropagation();
+      sfx('click');
       onClick();
     });
     parent.append(b);
@@ -93,6 +95,12 @@ export class UI {
     el.classList.remove('bump');
     void el.offsetWidth; // reflow so the animation can replay
     el.classList.add('bump');
+  }
+
+  /** A toast for something that can't be done, with the error sound. */
+  error(message: string) {
+    sfx('error');
+    this.toast(message);
   }
 
   toast(message: string) {

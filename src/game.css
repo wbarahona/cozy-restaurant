@@ -247,14 +247,6 @@ canvas {
   bottom: calc(var(--px) * 6);
 }
 
-.btn-dev-money {
-  right: calc(var(--px) * 4);
-  bottom: calc(var(--px) * 5);
-  padding: calc(var(--px) * 1) calc(var(--px) * 5);
-  font-size: calc(var(--px) * 7);
-  background: #b8e0ff;
-}
-
 /* ---------- Buy panel ---------- */
 
 .ui-panel {
@@ -699,4 +691,115 @@ canvas {
 .board-count {
   transform: none;
   color: #3b2a20;
+}
+
+/* ---------- Mejoras + morning announcement ---------- */
+
+.upgrade-card {
+  margin-top: calc(var(--px) * 5);
+  padding: calc(var(--px) * 4);
+  text-align: left;
+  background: #f3e3c3;
+  border: calc(var(--px) * 0.5) solid #c9b896;
+  border-radius: calc(var(--px) * 3);
+}
+
+.upgrade-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.upgrade-head .ui-btn {
+  position: static;
+  padding: calc(var(--px) * 1) calc(var(--px) * 4);
+  font-size: calc(var(--px) * 6);
+}
+
+.upgrade-owned {
+  font-size: calc(var(--px) * 6);
+  font-weight: 700;
+  color: #3d7a3a;
+}
+
+.upgrade-dishes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--px) * 2) calc(var(--px) * 5);
+  margin-top: calc(var(--px) * 3);
+}
+
+.upgrade-dish {
+  display: flex;
+  gap: calc(var(--px) * 2);
+  align-items: center;
+  font-size: calc(var(--px) * 5.5);
+}
+
+.announce-panel {
+  top: calc(var(--px) * 80);
+}
+
+/* ---------- Splash ---------- */
+
+.splash-title {
+  top: calc(var(--px) * 12);
+  left: 0;
+  right: 0;
+  font-size: calc(var(--px) * 17);
+  font-weight: 800;
+  line-height: 1;
+  color: #fff8e7;
+  text-align: center;
+  text-shadow:
+    0 calc(var(--px) * 1) 0 #3b2a20,
+    calc(var(--px) * 1) 0 0 #3b2a20,
+    calc(var(--px) * -1) 0 0 #3b2a20,
+    0 calc(var(--px) * -1) 0 #3b2a20,
+    0 calc(var(--px) * 2) 0 #c8553d;
+}
+
+.splash-sub {
+  top: calc(var(--px) * 32);
+  left: 0;
+  right: 0;
+  font-size: calc(var(--px) * 6.5);
+  font-weight: 700;
+  color: #ffe08a;
+  text-align: center;
+}
+
+.splash-tap {
+  top: calc(var(--px) * 288);
+  left: 0;
+  right: 0;
+  font-size: calc(var(--px) * 9);
+  font-weight: 800;
+  color: #fff8e7;
+  text-align: center;
+  animation: blink 1.1s steps(2) infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.ui-btn.splash-toggle {
+  position: absolute;
+  top: calc(var(--px) * 300);
+  font-size: calc(var(--px) * 6);
+}
+
+.ui-btn.splash-music {
+  top: auto;
+  bottom: calc(var(--px) * 4);
+  left: calc(var(--px) * 6);
+}
+
+.ui-btn.splash-sfx {
+  top: auto;
+  right: calc(var(--px) * 6);
+  bottom: calc(var(--px) * 4);
 }

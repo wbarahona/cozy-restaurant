@@ -54,7 +54,15 @@ export class Hud {
       this.action?.();
     });
     bar.append(this.money, this.clock, this.button);
+    this.bar = bar;
     root.append(bar);
+  }
+
+  private bar!: HTMLDivElement;
+
+  /** Show or hide the whole top bar (hidden on the title screen). */
+  show(visible: boolean) {
+    this.bar.hidden = !visible;
   }
 
   /** The view-switching button for the current screen (hidden if none). */

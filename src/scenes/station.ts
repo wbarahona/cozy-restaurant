@@ -1,6 +1,7 @@
 import type { Scene } from '../engine/scene';
 import { VIEW_W } from '../engine/screen';
 import { setText, type UI } from '../ui/ui';
+import { sfx } from '../engine/audio';
 import { canPull, itemBurnt, itemDone, wantsFlip, type Kitchen, type Slot, type Station } from '../kitchen/model';
 import { COOKABLES, stationSupplies, type CookId, type DishId } from '../kitchen/menu';
 import { boxAt, bestTarget, Dragger, inBox, TapOrDrag, type Box } from '../kitchen/drag';
@@ -19,9 +20,9 @@ const SUPPLY_Y = 291;
 type Grab = { kind: 'pan' } | { kind: 'raw'; id: CookId } | { kind: 'slot'; i: number };
 
 const HINT = {
-  estufa: 'Ponga un sartén, luego la carne. Tóquela para darle vuelta.',
-  comal: 'Ponga la tortilla en el comal. Tóquela para darle vuelta.',
-  freidora: 'Meta la comida en la canasta. Sáquela cuando esté doradita.',
+  estufa: 'Poné un sartén y luego la comida. Tocala para darle vuelta.',
+  comal: 'Poné la tortilla en el comal. Tocala para darle vuelta.',
+  freidora: 'Meté la comida en la canasta. Sacala cuando esté doradita.',
 } as const;
 
 const slotBox = (i: number) => boxAt(SLOT_POS[i].x, SLOT_POS[i].y, BURNER_R * 2, BURNER_R * 2);
@@ -112,8 +113,8 @@ export class StationScene implements Scene {
       const s = this.station.slots[grab.i];
       if (!canPull(s)) {
         this.wiggle[grab.i] = 0.35;
-        if (s.item) this.ui.toast(COOKABLES[s.item.id].sides === 2 ? 'Cocínelo de los dos lados primero' : 'Todavía no está listo');
-        else if (this.needsPan) this.ui.toast('Póngale algo al sartén');
+        if (s.item) this.ui.error(COOKABLES[s.item.id].sides === 2 ? 'Cocinalo de los dos lados primero' : 'Todavía no está listo');
+        else if (this.needsPan) this.ui.error('Ponele algo al sartén');
         return;
       }
       const item = s.item!;
@@ -142,8 +143,9 @@ export class StationScene implements Scene {
     if (tap?.kind === 'slot') {
       const s = this.station.slots[tap.i];
       if (!s.item) return;
-      if (COOKABLES[s.item.id].sides === 1) return this.ui.toast('En la freidora no se le da vuelta');
+      if (COOKABLES[s.item.id].sides === 1) return this.ui.error('En la freidora no se le da vuelta');
       this.kitchen.flip(s);
+      sfx('flip');
       this.toss[tap.i] = 0.25;
       return;
     }
@@ -169,7 +171,7 @@ export class StationScene implements Scene {
         this.drag.release();
       } else {
         const bare = this.needsPan ? bestTarget(box, slots.map((s, i) => (!s.pan ? slotBox(i) : null))) : -1;
-        if (bare >= 0) this.ui.toast('Primero ponga un sartén al fuego');
+        if (bare >= 0) this.ui.toast('Primero poné un sartén al fuego');
         this.drag.sendBack(home!.x, SUPPLY_Y, bare >= 0);
       }
     } else {

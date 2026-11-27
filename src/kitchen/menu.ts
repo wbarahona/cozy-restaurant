@@ -82,19 +82,19 @@ export interface Dish {
 
 export const DISHES: Record<DishId, Dish> = {
   baleada: { name: 'Baleada sencilla', steps: ['tortilla', 'frijoles', 'queso', 'mantequilla'], price: 10, unlockDay: 1, ask: 'Una baleada, porfa' },
-  catrachas: { name: 'Catrachas', steps: ['tostada', 'frijoles', 'queso'], price: 8, unlockDay: 2, ask: 'Unas catrachas' },
+  catrachas: { name: 'Catrachas', steps: ['tostada', 'frijoles', 'queso'], price: 8, unlockDay: 3, ask: 'Unas catrachas' },
   polloTajadas: {
     name: 'Pollo con tajadas',
     steps: ['tajadas', 'pollo', 'repollo', 'salsaRoja', 'salsaBlanca', 'encurtido'],
     price: 16,
-    unlockDay: 3,
+    unlockDay: 6,
     ask: 'Un pollo con tajadas',
   },
   tipico: {
     name: 'Plato típico',
     steps: ['carne', 'frijoles', 'maduro', 'queso', 'mantequilla', 'tortilla'],
     price: 20,
-    unlockDay: 4,
+    unlockDay: 9,
     ask: 'Un plato típico',
   },
 
@@ -103,11 +103,12 @@ export const DISHES: Record<DishId, Dish> = {
     name: 'Baleada con casi todo',
     steps: ['tortilla', 'frijoles', 'queso', 'mantequilla', 'aguacate', 'encurtido'],
     price: 13,
+    unlockDay: 4,
     knockoffOf: 'baleadaTodo',
     ask: '',
   },
-  polloMostaza: { name: 'Pollo con mostaza (imitación)', steps: ['pollo', 'limon', 'mostaza', 'repollo'], price: 14, knockoffOf: 'polloPoder', ask: '' },
-  arrozFrito: { name: 'Arroz frito de la casa', steps: ['arroz', 'verduras', 'soya'], price: 12, knockoffOf: 'bandeja', ask: '' },
+  polloMostaza: { name: 'Pollo con mostaza (imitación)', steps: ['pollo', 'limon', 'mostaza', 'repollo'], price: 14, unlockDay: 7, knockoffOf: 'polloPoder', ask: '' },
+  arrozFrito: { name: 'Arroz frito de la casa', steps: ['arroz', 'verduras', 'soya'], price: 12, unlockDay: 10, knockoffOf: 'bandeja', ask: '' },
 
   // Signature dishes of the rivals.
   baleadaTodo: {
@@ -139,19 +140,40 @@ export const SIGNATURES: DishId[] = ['baleadaTodo', 'polloPoder', 'bandeja'];
 export const knockoffFor = (sig: DishId): DishId | undefined =>
   (Object.keys(DISHES) as DishId[]).find((d) => DISHES[d].knockoffOf === sig);
 
-/**
- * Dishes you can make: regular ones unlocked by `day`, knock-offs (once their
- * ingredients are on your menu), and signatures of rivals you've bought out.
- */
-export function cookableDishes(day: number, owned: (rivalId: string) => boolean): DishId[] {
-  return (Object.keys(DISHES) as DishId[]).filter((id) => {
-    const d = DISHES[id];
-    if (d.unlockDay) return d.unlockDay <= day;
-    if (d.signatureOf) return owned(d.signatureOf);
-    if (d.knockoffOf) return day >= 2 && !owned(DISHES[d.knockoffOf].signatureOf!);
-    return false;
-  });
+/** Appliances you can buy (the comal comes with every kitchen). */
+export const APPLIANCES: Record<StationKind, { name: string; price: number }> = {
+  comal: { name: 'Comal', price: 0 },
+  freidora: { name: 'Freidora', price: 600 },
+  estufa: { name: 'Estufa', price: 1000 },
+};
+
+/** Stations a dish needs (from its cooked ingredients). */
+export const dishStations = (dish: DishId): StationKind[] => [
+  ...new Set(DISHES[dish].steps.filter(isCooked).map((id) => COOKABLES[id].station)),
+];
+
+/** Is the dish on the calendar yet (ignoring appliances)? */
+export function dishUnlocked(id: DishId, day: number, owned: (rivalId: string) => boolean): boolean {
+  const d = DISHES[id];
+  if (d.signatureOf) return owned(d.signatureOf);
+  if (d.knockoffOf && owned(DISHES[d.knockoffOf].signatureOf!)) return false; // you have the real one
+  return (d.unlockDay ?? Infinity) <= day;
 }
+
+/**
+ * Dishes you can make: unlocked by `day` (knock-offs too, until you own the
+ * real thing), signatures of rivals you've bought out — and only if the
+ * kitchen has every appliance the dish needs.
+ */
+export function cookableDishes(day: number, owned: (rivalId: string) => boolean, appliances: StationKind[]): DishId[] {
+  return (Object.keys(DISHES) as DishId[]).filter(
+    (id) => dishUnlocked(id, day, owned) && dishStations(id).every((s) => appliances.includes(s)),
+  );
+}
+
+/** Dishes that unlock on exactly this day (for the morning announcement). */
+export const dishesUnlockingOn = (day: number): DishId[] =>
+  (Object.keys(DISHES) as DishId[]).filter((id) => DISHES[id].unlockDay === day);
 
 /** Raw items a station's tray offers, given what's on the menu. */
 export function stationSupplies(kind: StationKind, dishes: DishId[]): CookId[] {

@@ -34,6 +34,7 @@ interface SaveData {
   rivals: { id: string; chefs: Tier[]; today: Ledger; sulkingUntilDay: number }[];
   branchToday: { north: Ledger; south: Ledger };
   name?: string;
+  appliances?: Record<string, string[]>;
 }
 
 const plain = (o: object) => Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v === 'number'));
@@ -62,6 +63,7 @@ function collect(s: GameState, nextMorning = false): SaveData {
       sulkingUntilDay: r.sulkingUntilDay,
     })),
     name: s.game.restaurantName,
+    appliances: { north: [...s.game.appliances.north], south: [...s.game.appliances.south] },
     branchToday: nextMorning
       ? { north: empty, south: empty }
       : { north: { ...s.game.branchSims.north.today }, south: { ...s.game.branchSims.south.today } },
@@ -123,6 +125,7 @@ export function load(s: GameState): boolean {
     r.sulkingUntilDay = saved.sulkingUntilDay;
   }
   if (data.name) s.game.restaurantName = data.name;
+  if (data.appliances) Object.assign(s.game.appliances, data.appliances);
   s.game.branchSims.north.today = { ...data.branchToday.north };
   s.game.branchSims.south.today = { ...data.branchToday.south };
   return true;

@@ -17,6 +17,7 @@ import { rating } from '../sim/business';
 import { chefIcon, chomprLogo, dishIcon, ratingStars, starIcons } from '../ui/icons';
 import { DISHES, SIGNATURES } from '../kitchen/menu';
 import { resetGame } from '../game/save';
+import { musicPlaying, setMusic, setSfx, sfx, sound } from '../engine/audio';
 import { facesStreetDown } from '../street/layout';
 
 const MARGIN_X = 12;
@@ -94,17 +95,9 @@ export class StreetScene implements Scene {
   }
 
   enter() {
-    this.ui.text('hint hint-center', 'Toque un lote para comprar · su local para entrar', undefined, 279);
+    this.ui.text('hint hint-center', 'Tocá un lote para comprar · tu local para entrar', undefined, 279);
     this.ui.button('Personal', 'btn-staff', () => this.openStaff());
     this.ui.button('Mis números', 'btn-mystats', () => this.openMyStats());
-    if (import.meta.env.DEV) {
-      // Test money, only when running `npm run dev`.
-      this.ui.button('+L 1000', 'btn-dev-money', () => {
-        this.purse.money += 1000;
-        this.ui.hud.bumpMoney();
-        this.refreshPanel();
-      });
-    }
     this.buildLabels();
     this.updateDoors();
   }
@@ -155,7 +148,7 @@ export class StreetScene implements Scene {
     const result = this.street.offer(lot);
     if ('error' in result) {
       this.closeOffer();
-      this.ui.toast(result.error);
+      this.ui.error(result.error);
       return;
     }
     this.offer = result;
@@ -217,7 +210,7 @@ export class StreetScene implements Scene {
     nameInput.className = 'offer-input name-input';
     nameInput.maxLength = 22;
     nameInput.value = this.game.restaurantName;
-    nameInput.placeholder = 'Nombre de su glorieta';
+    nameInput.placeholder = 'Nombre de tu glorieta';
     nameInput.addEventListener('pointerdown', (e) => e.stopPropagation());
     nameRow.append(nameInput);
     this.ui.button('Guardar', 'btn-buy', () => {
@@ -229,11 +222,25 @@ export class StreetScene implements Scene {
     }, nameRow);
     p.insertBefore(nameRow, actions);
     this.ui.button('Cerrar', 'btn-cancel', () => this.closeOffer(), actions);
+    // Sound settings.
+    const music = this.ui.button('', 'btn-chip', () => {
+      setMusic(!musicPlaying());
+      setTimeout(soundLabels, 100);
+    }, actions);
+    const fx = this.ui.button('', 'btn-chip', () => {
+      setSfx(!sound.sfx);
+      soundLabels();
+    }, actions);
+    const soundLabels = () => {
+      music.textContent = `Música: ${musicPlaying() ? 'sí' : 'no'}`;
+      fx.textContent = `Efectos: ${sound.sfx ? 'sí' : 'no'}`;
+    };
+    soundLabels();
     // Reset needs a second tap, so it can't happen by accident.
     const reset = this.ui.button('Empezar de cero', 'btn-chip btn-fire', () => {
       if (reset.dataset.armed) return resetGame();
       reset.dataset.armed = '1';
-      reset.textContent = 'Toque otra vez para borrar todo';
+      reset.textContent = 'Tocá otra vez para borrar todo';
     }, actions);
   }
 
@@ -278,7 +285,7 @@ export class StreetScene implements Scene {
       text.innerHTML = '<b>Plato estrella:</b> ';
       text.append(DISHES[sig].name);
       row.append(dishIcon(sig), text);
-      add('buy-sub', 'Si compra este negocio, podrá venderlo usted.');
+      add('buy-sub', 'Si comprás este negocio, lo podés vender vos.');
     }
     const table = add('rival-stats', '');
     for (const [k, theirs, yours] of [
@@ -290,7 +297,7 @@ export class StreetScene implements Scene {
       row.innerHTML = '<span></span><b></b><i></i>';
       row.children[0].textContent = k;
       row.children[1].textContent = theirs;
-      row.children[2].textContent = `usted ${yours}`;
+      row.children[2].textContent = `vos ${yours}`;
       table.append(row);
     }
     if (message) add('rival-msg', message);
@@ -305,12 +312,12 @@ export class StreetScene implements Scene {
       input.inputMode = 'numeric';
       input.min = '0';
       input.step = '50';
-      input.placeholder = 'Su oferta L';
+      input.placeholder = 'Tu oferta L';
       input.addEventListener('pointerdown', (e) => e.stopPropagation());
       actions.append(input);
       this.ui.button('Ofrecer', 'btn-buy', () => this.makeOffer(id, Number(input.value) || 0), actions);
     } else {
-      add('buy-sub', 'Crezca hasta pegarse a ellos para hacer una oferta');
+      add('buy-sub', 'Crecé hasta pegarte a ellos para hacer una oferta');
     }
     this.ui.button('Cerrar', 'btn-cancel', () => this.closeOffer(), actions);
   }
@@ -318,13 +325,13 @@ export class StreetScene implements Scene {
   private makeOffer(id: string, amount: number) {
     const r = this.game.rival(id);
     if (!r) return;
-    if (amount > this.purse.money) return this.openRival(id, `Solo tiene ${lps(this.purse.money)}`);
+    if (amount > this.purse.money) return this.openRival(id, `Solo tenés ${lps(this.purse.money)}`);
     const reply = this.game.consider(r, amount, this.clock.day);
     if (reply.answer === 'yes') return this.completeBuyout(id, amount);
-    if (reply.answer === 'sulking') return this.openRival(id, 'No le van a hablar hasta mañana.');
+    if (reply.answer === 'sulking') return this.openRival(id, 'No te van a hablar hasta mañana.');
     if (reply.answer === 'no') return this.openRival(id, '¡Se ofendieron! No hablan hasta mañana.');
     // Counter-offer: accept it or walk away.
-    this.openRival(id, `"No le alcanza. Lo vendemos en ${lps(reply.amount ?? 0)}."`);
+    this.openRival(id, `"No te alcanza. Lo vendemos en ${lps(reply.amount ?? 0)}."`);
     const row = this.panel?.querySelector('.buy-row');
     if (row && reply.amount) {
       const b = this.ui.button(`Aceptar ${lps(reply.amount)}`, 'btn-buy', () => this.completeBuyout(id, reply.amount!), row as HTMLElement);
@@ -341,7 +348,8 @@ export class StreetScene implements Scene {
     this.buildLabels();
     this.updateDoors();
     this.ui.hud.bumpMoney();
-    this.ui.toast('¡Trato hecho! Ese negocio ya es suyo');
+    sfx('coin');
+    this.ui.toast('¡Trato hecho! Ese negocio ya es tuyo');
   }
 
   private closeOffer() {
@@ -367,11 +375,11 @@ export class StreetScene implements Scene {
     const short = offer.price - this.purse.money;
     sub.textContent =
       short > 0
-        ? `Le faltan ${lps(short)}`
+        ? `Te faltan ${lps(short)}`
         : offer.kind === 'pair'
           ? 'Cocina atrás, comedor a la calle'
           : offer.options.length > 1
-            ? '¿Qué quiere construir?'
+            ? '¿Qué querés construir?'
             : `Aquí solo cabe ${KIND_NAME[offer.options[0]].toLowerCase()}`;
     panel.append(title, sub);
 
@@ -397,7 +405,8 @@ export class StreetScene implements Scene {
     this.buildLabels();
     this.updateDoors();
     this.ui.hud.bumpMoney();
-    this.ui.toast('¡Comprado! Su negocio crece');
+    sfx('coin');
+    this.ui.toast('¡Comprado! Tu negocio crece');
   }
 
   // ---------- Geometry ----------

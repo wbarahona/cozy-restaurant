@@ -2,10 +2,10 @@
 
 export const LINES = {
   enter: ['¡Buenas!', '¿Qué hay de rico?', '¡Púchica, qué hambre!', 'Va pues, aquí comemos.', '¡Ideay, qué bonito!'],
-  decide: ['Mmm… ¿qué pido, vos?', 'Déjeme ver…', '¿Qué me recomienda?', 'Ay, todo se ve rico…'],
-  order: ['¡Una baleada, porfa!', 'Deme una baleada, maje.', '¡Lo de siempre!', 'Una baleada y un fresco.'],
+  decide: ['Mmm… ¿qué pido, vos?', 'Dejame ver…', '¿Qué me recomendás?', 'Ay, todo se ve rico…'],
+  order: ['¡Una baleada, porfa!', 'Dame una baleada, maje.', '¡Lo de siempre!', 'Una baleada y un fresco.'],
   waiting: ['¿Ya mero?', 'Aquí esperando…', 'Cheque, sin prisa…'],
-  impatient: ['¡Ideay! ¿Y mi comida?', '¡Apúrese, maje!', '¿Se le olvidó lo mío?', 'Estarán matando la gallina apenas, de seguro…'],
+  impatient: ['¡Ideay! ¿Y mi comida?', '¡Apurate, maje!', '¿Se te olvidó lo mío?', 'Estarán matando la gallina apenas, de seguro…'],
   eating: ['¡Qué rico, vos!', '¡Macizo!', '¡De rechupete!', 'Mmm… ¡está buenísimo!'],
   happy: ['¡Va pues, aquí vuelvo!', '¡Gracias, macizo!', '¡Bien rico, gracias!'],
   angry: ['¡Me voy, ya me encachimbé!', '¡Qué clase de servicio!'],

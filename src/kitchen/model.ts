@@ -88,9 +88,13 @@ export class Kitchen {
         this.stations.set(key(x, y), { x, y, kind, slots });
       }
     }
-    for (const { x, y } of map.positionsOf('C')) {
+    const counters = map.positionsOf('C');
+    for (const { x, y } of counters) {
       if (!this.counters.has(key(x, y))) this.counters.set(key(x, y), { x, y, dish: null, placed: 0, burnt: false });
     }
+    // A counter replaced by a new appliance goes away.
+    const still = new Set(counters.map(({ x, y }) => key(x, y)));
+    for (const k of [...this.counters.keys()]) if (!still.has(k)) this.counters.delete(k);
   }
 
   stationAt(x: number, y: number) {

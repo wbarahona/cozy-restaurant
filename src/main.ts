@@ -11,7 +11,9 @@ import { UI } from './ui/ui';
 import { Kitchen } from './kitchen/model';
 import { WorldScene } from './scenes/world';
 import { StationScene } from './scenes/station';
-import { cookableDishes } from './kitchen/menu';
+import { APPLIANCES, cookableDishes, dishesUnlockingOn, type StationKind } from './kitchen/menu';
+import { UpgradesScene } from './scenes/upgrades';
+import { SplashScene } from './scenes/splash';
 import { CounterScene } from './scenes/counter';
 import { StreetScene, STREET_GEO } from './scenes/street';
 import { Street, type Side } from './street/model';
@@ -58,8 +60,8 @@ function go(next: Scene) {
   ui.hud.setButton(next.hud);
 }
 
-/** Dishes you can make today: unlocked by day, plus signatures of rivals you've bought. */
-const menu = () => cookableDishes(clock.day, (rivalId) => !game.rival(rivalId));
+/** Dishes a branch can make today: unlocked by day, signatures you've bought, and its appliances. */
+const menu = (side: Side) => cookableDishes(clock.day, (rivalId) => !game.rival(rivalId), game.appliances[side]);
 
 // One WorldScene per branch (side of the street), created when first visited.
 // Only the branch you're in runs; the other one is frozen until you return.
@@ -78,10 +80,25 @@ function branch(side: Side): WorldScene {
       purse,
       ui,
       {
-        openStation: (station) => go(new StationScene(kitchen, station, ui, back, menu())),
-        openCounter: (counter) => go(new CounterScene(kitchen, counter, ui, back, menu())),
+        openStation: (station) => go(new StationScene(kitchen, station, ui, back, menu(side))),
+        openCounter: (counter) => go(new CounterScene(kitchen, counter, ui, back, menu(side))),
         openStreet,
-        menu,
+        menu: () => menu(side),
+        appliances: () => game.appliances[side],
+        openUpgrades: () =>
+          go(
+            new UpgradesScene(
+              ui,
+              purse,
+              () => game.appliances[side],
+              (kind: StationKind) => {
+                purse.money -= APPLIANCES[kind].price;
+                game.appliances[side].push(kind);
+                w!.rebuild();
+              },
+              back,
+            ),
+          ),
       },
       { clock, stats },
     );
@@ -113,7 +130,14 @@ function openStreet() {
   );
 }
 
-enterBranch('north');
+// Title screen first; tapping it starts the game (and the music).
+let splash: SplashScene | null = new SplashScene(ui, game.restaurantName, () => {
+  splash = null;
+  ui.hud.show(true);
+  enterBranch('north');
+});
+ui.hud.show(false);
+go(splash);
 
 listenPointer(app, canvas, () => scene, unlockAudio);
 
@@ -145,6 +169,9 @@ function closeUp() {
     stats.reset();
     game.newDay();
     go(active);
+    // A new dish on the menu today? Tell the player (and what it needs).
+    const fresh = dishesUnlockingOn(clock.day);
+    if (fresh.length) active.announce(fresh);
   });
   go(summary);
 }
@@ -155,6 +182,10 @@ let alarmCooldown = 0;
 startLoop(
   (dt) => {
     ui.hud.update(purse.money, clock.day, clock.time);
+    if (splash) {
+      splash.update(dt);
+      return;
+    }
     if (summary) {
       summary.update(dt);
       return;
@@ -181,6 +212,6 @@ startLoop(
     if (!(scene instanceof StreetScene) && !(scene instanceof WorldScene) && !summary) {
       applyWash(ctx, lightAt(clock.minutes, 0.35), 0, HUD_H, VIEW_W, VIEW_H - HUD_H);
     }
-    ui.hud.draw(ctx, clock.minutes >= 19 * 60);
+    if (!splash) ui.hud.draw(ctx, clock.minutes >= 19 * 60);
   },
 );

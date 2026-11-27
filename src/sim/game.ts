@@ -5,6 +5,7 @@ import { PLAYER } from '../street/layout';
 import type { Wallet } from '../kitchen/economy';
 import { AVERAGE_PRICE } from '../kitchen/menu';
 import { LifetimeStats, type DayStats } from '../game/stats';
+import type { StationKind } from '../kitchen/menu';
 import { CHEF_TIERS, SimKitchen, hallCount, kitchenCount, makeRivals, type Rival, type Tier } from './business';
 
 export interface Chef {
@@ -25,6 +26,8 @@ export class Game {
   readonly chefs: Chef[] = [];
   /** The name of your glorieta (shown on the street). */
   restaurantName = 'Mi glorieta';
+  /** Appliances in each branch's first kitchen, in the order they were installed. */
+  appliances: Record<Side, StationKind[]> = { north: ['comal'], south: ['comal'] };
   /** Totals over every finished day. */
   readonly lifetime = new LifetimeStats();
   /** Your branches' simulated kitchens (used only while you're elsewhere). */

@@ -1,3 +1,5 @@
+import { sfx } from '../engine/audio';
+
 // Drag & drop for the kitchen close-ups. Items are matched to drop targets
 // by bounding-box overlap; failed drops fly back home (wiggling first if
 // the drop was a mistake, like the wrong ingredient).
@@ -82,6 +84,7 @@ export class Dragger {
 
   /** Drop accepted: the scene now owns the item. */
   release() {
+    sfx('ok');
     this.held = null;
   }
 
@@ -89,6 +92,7 @@ export class Dragger {
   sendBack(homeX: number, homeY: number, wiggle: boolean, onDone?: () => void) {
     const h = this.held;
     if (!h) return;
+    if (wiggle) sfx('error');
     this.flights.push({ draw: h.draw, x: h.x, y: h.y, homeX, homeY, t: 0, wiggle, onDone });
     this.held = null;
   }

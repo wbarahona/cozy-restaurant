@@ -4,12 +4,12 @@
 import type { MapData } from './tilemap';
 import { COLUMNS, type Lot } from '../street/layout';
 import type { Side } from '../street/model';
+import type { StationKind } from '../kitchen/menu';
 
 export const BLOCK_W = 7;
 
 // Back row (behind the street row): 5 rows tall.
-// First kitchen: fridge, comal, stove, fryer, then counters.
-const FIRST_KITCHEN = ['XXXXXXX', 'XXXXXXX', 'FMGRCCC', ',,,,,,,', ',,,,,,,'];
+const FIRST_KITCHEN_WALLS = ['XXXXXXX', 'XXXXXXX'];
 const KITCHEN = ['XXXXXXX', 'XXXXXXX', 'CCCCCCC', ',,,,,,,', ',,,,,,,'];
 const BACK_HALL = ['WwWWwWW', 'WWWWWWW', '.......', '[T].[T]', '.......'];
 // Street row: 6 rows tall, entrance mat at the bottom.
@@ -17,11 +17,25 @@ const FRONT_HALL = ['P.....P', '[T].[T]', '.......', '[T].[T]', '.......', '..EE
 
 const VOID = '#'.repeat(BLOCK_W);
 
+const STATION_TILE = { comal: 'M', estufa: 'G', freidora: 'R' } as const;
+
+/**
+ * The first kitchen's station row: the fridge, then each appliance you've
+ * installed (in order), then counters. `keepFree` columns stay walkable
+ * (under the kitchen door on the south side).
+ */
+function stationRow(appliances: StationKind[], keepFree = -1): string {
+  const row = ['F'];
+  const queue = appliances.map((a) => STATION_TILE[a]);
+  for (let i = 1; i < BLOCK_W; i++) row.push(i === keepFree ? ',' : (queue.shift() ?? 'C'));
+  return row.join('');
+}
+
 // South side of the street. The camera still looks north, so here the street
 // is at the top: the dining hall (with its front door in its top wall) sits
 // above the kitchen. The kitchen's far wall is nearest the camera, so hidden.
 const S_FRONT_HALL = ['WwWWwWW', 'WWWOWWW', 'P.EEE.P', '[T].[T]', '.......', '[T].[T]'];
-const S_FIRST_KITCHEN = ['FMG,RCC', ',,,,,,,', ',,,,,,,', ',,,,,,,', ',,,,,,,'];
+
 const S_KITCHEN = ['CCC,CCC', ',,,,,,,', ',,,,,,,', ',,,,,,,', ',,,,,,,'];
 const S_BACK_HALL = ['.......', '[T].[T]', '.......', '[T].[T]', '.......'];
 
@@ -33,7 +47,7 @@ function southDivider(front: Lot | undefined, back: Lot | undefined): string {
   return VOID; // the near side of the building: hidden
 }
 
-function buildSouth(lots: Lot[], firstKitchenCol: number): MapData {
+function buildSouth(lots: Lot[], firstKitchenCol: number, appliances: StationKind[]): MapData {
   const mine = (col: number, row: number) => lots.find((l) => l.col === col && l.row === row && l.owner?.player);
   const rows: string[] = Array.from({ length: 6 + 1 + 5 }, () => '');
   for (let col = 0; col < COLUMNS; col++) {
@@ -43,7 +57,7 @@ function buildSouth(lots: Lot[], firstKitchenCol: number): MapData {
     const bottom =
       back?.kind === 'kitchen'
         ? col === firstKitchenCol
-          ? S_FIRST_KITCHEN
+          ? [stationRow(appliances, 3), ',,,,,,,', ',,,,,,,', ',,,,,,,', ',,,,,,,']
           : S_KITCHEN
         : back?.kind === 'messhall'
           ? S_BACK_HALL
@@ -76,8 +90,8 @@ function divider(back: Lot | undefined, front: Lot | undefined): string {
 }
 
 /** Interior of the player's branch on one side of the street. */
-export function buildInterior(lots: Lot[], side: Side, firstKitchenCol: number): MapData {
-  if (side === 'south') return buildSouth(lots, firstKitchenCol);
+export function buildInterior(lots: Lot[], side: Side, firstKitchenCol: number, appliances: StationKind[]): MapData {
+  if (side === 'south') return buildSouth(lots, firstKitchenCol, appliances);
   const mine = (col: number, row: number) => lots.find((l) => l.col === col && l.row === row && l.owner?.player);
   const rows: string[] = Array.from({ length: 5 + 1 + 6 }, () => '');
 
@@ -89,7 +103,7 @@ export function buildInterior(lots: Lot[], side: Side, firstKitchenCol: number):
     let top =
       back?.kind === 'kitchen'
         ? col === firstKitchenCol
-          ? FIRST_KITCHEN
+          ? [...FIRST_KITCHEN_WALLS, stationRow(appliances), ',,,,,,,', ',,,,,,,']
           : KITCHEN
         : back?.kind === 'messhall'
           ? BACK_HALL

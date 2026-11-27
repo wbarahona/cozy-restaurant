@@ -54,7 +54,7 @@ export class StaffScene implements Scene {
     const g = this.game;
 
     p.append(this.el('div', 'buy-title', 'Personal'));
-    p.append(this.el('div', 'buy-sub', `Sueldos ${lps(g.wages)}/día · los cocineros atienden cuando usted no está`));
+    p.append(this.el('div', 'buy-sub', `Sueldos ${lps(g.wages)}/día · los cocineros atienden cuando vos no estás`));
 
     // Room per branch.
     const rooms = this.el('div', 'staff-rooms');
@@ -65,7 +65,7 @@ export class StaffScene implements Scene {
 
     // Your chefs.
     const list = this.el('div', 'staff-list');
-    if (!g.chefs.length) list.append(this.el('div', 'staff-empty', 'Todavía no hay cocineros. Contrate uno abajo.'));
+    if (!g.chefs.length) list.append(this.el('div', 'staff-empty', 'Todavía no hay cocineros. Contratá uno abajo.'));
     for (const chef of g.chefs) {
       const row = this.el('div', 'staff-row');
       // Chef icon, then name with their stars underneath.
@@ -77,7 +77,7 @@ export class StaffScene implements Scene {
       const btns = this.el('div', 'staff-btns');
       for (const side of [...this.branches(), null] as (Side | null)[]) {
         const b = this.ui.button(side ? BRANCH_NAME[side] : 'Libre', 'btn-chip', () => {
-          if (!g.assign(chef.id, side)) this.ui.toast(`${side ? BRANCH_NAME[side] : ''} ya está lleno (2 cocineros por cocina)`);
+          if (!g.assign(chef.id, side)) this.ui.error(`${side ? BRANCH_NAME[side] : ''} ya está lleno (2 cocineros por cocina)`);
           this.build();
         }, btns);
         if (chef.branch === side) b.classList.add('on');
@@ -106,7 +106,7 @@ export class StaffScene implements Scene {
         const chef = g.hire(tier);
         if (chef) {
           this.ui.hud.bumpMoney();
-          this.ui.toast(`¡${chef.name} ya es del equipo! Asígnele una sucursal`);
+          this.ui.toast(`¡${chef.name} ya es del equipo! Asignale una sucursal`);
         }
         this.build();
       }, card);

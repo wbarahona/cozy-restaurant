@@ -82,7 +82,7 @@ export class CounterScene implements Scene {
       this.picker = p;
       const t = document.createElement('div');
       t.className = 'buy-title';
-      t.textContent = '¿Qué va a preparar?';
+      t.textContent = '¿Qué vas a preparar?';
       p.append(t);
       const list = document.createElement('div');
       list.className = 'dish-list';
@@ -120,7 +120,7 @@ export class CounterScene implements Scene {
     if (i < 0 || i >= this.steps.length) return;
     const id = this.steps[i];
     if (!this.canGrab(i)) {
-      if (isCooked(id) && i >= this.counter.placed) this.ui.toast(`No hay ${ingredientName(id).toLowerCase()} lista`);
+      if (isCooked(id) && i >= this.counter.placed) this.ui.error(`No hay ${ingredientName(id).toLowerCase()} lista`);
       return;
     }
     this.drag.grab((ctx, cx, cy) => drawIngredient(ctx, id, cx, cy), 20, 20, this.slotX(i), SLOT_Y, x, y);
@@ -154,7 +154,7 @@ export class CounterScene implements Scene {
     this.dropBtn.hidden = !dish || dishComplete(this.counter);
     setText(this.title, dish ? DISHES[dish].name : '');
     const next = nextStep(this.counter);
-    setText(this.hint, next ? `Siga con: ${ingredientName(next)}` : '');
+    setText(this.hint, next ? `Seguí con: ${ingredientName(next)}` : '');
     for (const b of this.badges) setText(b, `×${this.kitchen.readyCount(b.dataset.id as never)}`);
   }
 

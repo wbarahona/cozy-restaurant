@@ -17,9 +17,11 @@ import { setText, type UI } from '../ui/ui';
 import { itemBurnt, type Counter, type Kitchen, type Station } from '../kitchen/model';
 import { C, drawAlarm, rect, Smoke } from '../kitchen/draw';
 import { drawDish } from '../kitchen/food';
-import { DISHES, SIGNATURES, type DishId } from '../kitchen/menu';
+import { APPLIANCES, DISHES, SIGNATURES, dishStations, knockoffFor, type DishId, type StationKind } from '../kitchen/menu';
+import { dishIcon } from '../ui/icons';
 import { total, type Payment, type Wallet } from '../kitchen/economy';
 import { applyWash, glow, lightAt, windowLightAt } from '../game/lighting';
+import { sfx } from '../engine/audio';
 import { Customer, IMPATIENT_AT, type Seat } from '../entities/customer';
 import { drawHeartBubble, drawMenuBubble, drawOrderBubble, drawStormBubble, drawSweat, drawYumBubble } from '../entities/bubbles';
 
@@ -41,6 +43,9 @@ export interface WorldActions {
   openStreet(): void;
   /** Dishes you can make right now. */
   menu(): DishId[];
+  /** Appliances installed in this branch's first kitchen. */
+  appliances(): StationKind[];
+  openUpgrades(): void;
 }
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
@@ -116,7 +121,7 @@ export class WorldScene implements Scene {
 
   /** (Re)build the inside from the lots you own. Called again after buying lots. */
   rebuild() {
-    this.map = new TileMap(buildInterior(this.street.lots, this.side, this.firstKitchenCol));
+    this.map = new TileMap(buildInterior(this.street.lots, this.side, this.firstKitchenCol, this.actions.appliances()));
     // Tile x positions never shift when lots are added, so people and stations stay put.
     this.collision?.setMap(this.map);
     this.doors = new Doors(this.map);
@@ -169,6 +174,7 @@ export class WorldScene implements Scene {
 
   enter() {
     this.visible = true;
+    this.ui.button('Mejoras', 'btn-staff', () => this.actions.openUpgrades());
   }
 
   leave() {
@@ -193,6 +199,7 @@ export class WorldScene implements Scene {
   /** A customer finished eating and paid. */
   private pay(c: Customer, p: Payment) {
     const amount = total(p);
+    sfx('coin');
     this.purse.money += amount;
     const note = p.burnt ? 'quemado · sin propina' : `propina ${lps(p.tip)}`;
     this.stats.served++;
@@ -223,7 +230,7 @@ export class WorldScene implements Scene {
       case 'C': {
         const counter = k.counterAt(x, y);
         if (!counter) break;
-        if (k.holding) this.ui.toast('¡Manos llenas! Sirva ese plato primero');
+        if (k.holding) this.ui.error('¡Manos llenas! Serví ese plato primero');
         else this.actions.openCounter(counter);
         break;
       }
@@ -237,8 +244,9 @@ export class WorldScene implements Scene {
         if (diner) {
           diner.serve(plate);
           k.holding = null;
+          sfx('ok');
         } else {
-          this.ui.toast(`Nadie en esa mesa pidió ${DISHES[plate.dish].name.toLowerCase()}`);
+          this.ui.error(`Nadie en esa mesa pidió ${DISHES[plate.dish].name.toLowerCase()}`);
         }
         break;
       }
@@ -305,11 +313,39 @@ export class WorldScene implements Scene {
    */
   private pickOrder(): DishId {
     const menu = this.actions.menu();
-    const regular = menu.filter((d) => DISHES[d].unlockDay || DISHES[d].signatureOf);
-    if (this.clock.day >= 2 && Math.random() < SIGNATURE_CHANCE) {
-      return SIGNATURES[Math.floor(Math.random() * SIGNATURES.length)];
+    const regular = menu.filter((d) => !DISHES[d].knockoffOf);
+    // Signature requests only for ones you can answer (the real dish, or its knock-off).
+    const askable = SIGNATURES.filter((s) => menu.includes(s) || menu.includes(knockoffFor(s)!));
+    if (askable.length && Math.random() < SIGNATURE_CHANCE) {
+      return askable[Math.floor(Math.random() * askable.length)];
     }
     return regular[Math.floor(Math.random() * regular.length)];
+  }
+
+  /** Morning card: new dish(es) on the menu, and the appliance still missing (if any). */
+  announce(dishes: DishId[]) {
+    const p = this.ui.panel('buy-panel announce-panel');
+    const title = document.createElement('div');
+    title.className = 'buy-title';
+    title.textContent = dishes.length > 1 ? '¡Nuevos platos!' : '¡Nuevo plato!';
+    p.append(title);
+    for (const d of dishes) {
+      const row = document.createElement('div');
+      row.className = 'rival-signature';
+      row.append(dishIcon(d), DISHES[d].name);
+      p.append(row);
+      const missing = dishStations(d).filter((s) => !this.actions.appliances().includes(s));
+      if (missing.length) {
+        const need = document.createElement('div');
+        need.className = 'buy-sub';
+        need.textContent = `Necesitás: ${missing.map((s) => APPLIANCES[s].name).join(' y ')} (en Mejoras)`;
+        p.append(need);
+      }
+    }
+    const row = document.createElement('div');
+    row.className = 'buy-row';
+    p.append(row);
+    this.ui.button('¡Va pues!', 'btn-buy', () => p.remove(), row);
   }
 
   /** Orders not served yet: customers walking in or seated waiting for food. */
