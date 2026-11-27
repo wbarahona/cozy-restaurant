@@ -1,6 +1,28 @@
+import { lps } from './format';
 // The top bar: money, day + time, and a button to switch views.
 // It lives outside the scene layer, so it stays put across screen changes.
-import { C, disc, drawCoin, rect } from '../kitchen/draw';
+import { C, disc, rect } from '../kitchen/draw';
+import { makeSprite } from '../gfx/pixelart';
+
+/** Lempira coin (13x13): profile facing left, feathered headdress. */
+export const LEMPIRA_COIN = [
+  '....ooooo....',
+  '..ooyyyyyoo..',
+  '.oyyyybFbyyo.',
+  '.oyyybbbFblo.',
+  'oyyyybbbbbylo',
+  'oyyybbbbbbyyo',
+  'oyybbbbbbbyyo',
+  'oyyybbbbbyyyo',
+  'oyyyybbbbyyyo',
+  '.oyyyybbbyyo.',
+  '.oyyybbbbbyo.',
+  '..ooyyyyyoo..',
+  '....ooooo....',
+];
+let coin: HTMLCanvasElement | null = null;
+const lempiraCoin = () =>
+  (coin ??= makeSprite('lempira', LEMPIRA_COIN, { o: '#3b2a20', y: '#e0a82e', l: '#f6d37a', b: '#8a5a1c', F: '#c8553d' }));
 import { VIEW_W } from '../engine/screen';
 
 export const HUD_H = 20;
@@ -43,9 +65,9 @@ export class Hud {
   }
 
   update(money: number, day: number, time: string) {
-    const m = `$${money}`;
+    const m = lps(money);
     if (this.money.textContent !== m) this.money.textContent = m;
-    const c = `Day ${day} · ${time}`;
+    const c = `Día ${day} · ${time}`;
     if (this.clock.textContent !== c) this.clock.textContent = c;
   }
 
@@ -59,7 +81,7 @@ export class Hud {
   draw(ctx: CanvasRenderingContext2D, night: boolean) {
     rect(ctx, 0, 0, VIEW_W, HUD_H, C.woodDark);
     rect(ctx, 0, HUD_H, VIEW_W, 1, C.outline);
-    drawCoin(ctx, 9, 10);
+    ctx.drawImage(lempiraCoin(), 2, 4);
     if (night) {
       // Crescent moon.
       disc(ctx, 59, 10, 5, '#f2ecd0');

@@ -8,7 +8,7 @@
 //   row 2  dining halls    (south side, facing the street)
 //   row 3  kitchens        (south side)
 
-export const STREET_NAME = 'Foodies Street';
+export const STREET_NAME = '27 Calle, San Pedro Sula';
 export const COLUMNS = 7;
 
 export type BlockKind = 'kitchen' | 'messhall';
@@ -23,11 +23,11 @@ export interface Owner {
 
 export const PLAYER: Owner = { id: 'player', name: 'You', roof: '#c8553d', roofDark: '#9c3f2c', player: true };
 
-// Rival restaurants (names are placeholders).
+// Rival restaurants. (Ids are internal and kept stable for saved games.)
 export const RIVALS: Owner[] = [
-  { id: 'pollos', name: 'Pollos Hermanos', roof: '#e0a02f', roofDark: '#b07a1c' },
-  { id: 'tacos', name: 'Taco Cabeza', roof: '#3d9a6a', roofDark: '#2c7550' },
-  { id: 'dogs', name: 'The Dog House', roof: '#4a78b8', roofDark: '#355a8c' },
+  { id: 'pollos', name: 'Pollo Poder', roof: '#e0a02f', roofDark: '#b07a1c' },
+  { id: 'tacos', name: 'Baleadas Rápidas', roof: '#3d9a6a', roofDark: '#2c7550' },
+  { id: 'dogs', name: 'Restaurante Ni Fang', roof: '#4a78b8', roofDark: '#355a8c' },
 ];
 
 export interface Lot {

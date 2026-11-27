@@ -1,3 +1,4 @@
+import { lps } from '../ui/format';
 import type { Scene } from '../engine/scene';
 import { VIEW_W, VIEW_H } from '../engine/screen';
 import type { UI } from '../ui/ui';
@@ -24,15 +25,15 @@ export class SummaryScene implements Scene {
     const s = this.stats;
     const panel = this.ui.panel('summary-panel');
     const rows: [string, string][] = [
-      ['Customers served', `${s.served}`],
-      ['Earned', `$${s.earned}`],
-      ['Tips (included)', `$${s.tips}`],
-      ['Burnt burgers', `${s.burnt}`],
-      ['Left grumpy', `${s.grumpy}`],
-      ['Staff wages', `-$${s.wages}`],
-      ['Profit', `$${s.earned - s.wages}`],
+      ['Clientes atendidos', `${s.served}`],
+      ['Ganado', `${lps(s.earned)}`],
+      ['Propinas (incluidas)', `${lps(s.tips)}`],
+      ['Platos quemados', `${s.burnt}`],
+      ['Se fueron enojados', `${s.grumpy}`],
+      ['Sueldos', `-${lps(s.wages)}`],
+      ['Ganancia', `${lps(s.earned - s.wages)}`],
     ];
-    panel.innerHTML = `<div class="summary-title">Day ${this.day} is over</div><div class="summary-sub">Closed at 10:00 PM · time to rest</div>`;
+    panel.innerHTML = `<div class="summary-title">¡Se acabó el día ${this.day}!</div><div class="summary-sub">Cerramos a las 10:00 pm · a descansar</div>`;
     const list = document.createElement('div');
     list.className = 'summary-list';
     for (const [k, v] of rows) {
@@ -48,7 +49,7 @@ export class SummaryScene implements Scene {
     review.className = 'summary-row chompr-row';
     const label = document.createElement('span');
     label.className = 'chompr';
-    label.append(chomprLogo(), 'rating');
+    label.append(chomprLogo(), 'calificación');
     const score = document.createElement('b');
     score.className = 'chompr';
     const num = document.createElement('span');
@@ -60,7 +61,7 @@ export class SummaryScene implements Scene {
     const actions = document.createElement('div');
     actions.className = 'buy-row';
     panel.append(actions);
-    this.ui.button(`Open day ${this.day + 1}`, 'btn-buy', this.onNextDay, actions);
+    this.ui.button(`Abrir el día ${this.day + 1}`, 'btn-buy', this.onNextDay, actions);
   }
 
   update(dt: number) {

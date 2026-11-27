@@ -22,5 +22,4 @@ export function drawTray(ctx: CanvasRenderingContext2D) {
   rect(ctx, 0, TRAY_Y, VIEW_W, VIEW_H - TRAY_Y, C.wood);
   rect(ctx, 0, TRAY_Y, VIEW_W, 1, C.outline);
   rect(ctx, 0, TRAY_Y + 1, VIEW_W, 2, C.woodLight);
-  for (let x = 30; x < VIEW_W; x += 60) rect(ctx, x, TRAY_Y + 3, 1, VIEW_H - TRAY_Y, C.woodDark);
 }

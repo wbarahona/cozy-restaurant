@@ -1,54 +1,64 @@
 // Kitchen state and rules. No drawing here: scenes read and change this,
-// and it keeps ticking (patties keep cooking) whichever screen is open.
+// and it keeps ticking (food keeps cooking) whichever screen is open.
+import { COOKABLES, DISHES, type CookId, type DishId, type IngredientId, type StationKind, isCooked } from './menu';
 
-export const SIDE_TIME = 5; // seconds to cook one side
-export const BURN_TIME = 13; // a side burns after this many seconds
-export const BURNERS_PER_STOVE = 3;
+export const SLOTS_PER_STATION = 3;
 
-/** Burger layers, bottom to top. This is also the order they must be stacked. */
-export const LAYERS = ['bottomBun', 'patty', 'cheese', 'lettuce', 'tomato', 'sauce', 'topBun'] as const;
-export type Layer = (typeof LAYERS)[number];
-
-export interface Patty {
-  /** Which side faces the pan (0 or 1). Tapping flips it. */
+/** Something cooking: which side is down, and seconds each side has cooked. */
+export interface CookItem {
+  id: CookId;
   down: 0 | 1;
-  /** Seconds each side has spent on the heat. */
   cook: [number, number];
 }
 
-export interface Burner {
+/** One burner / griddle spot / fryer basket. The stove needs a pan first. */
+export interface Slot {
   pan: boolean;
-  patty: Patty | null;
+  item: CookItem | null;
 }
 
-export interface Stove {
+export interface Station {
   x: number;
   y: number;
-  burners: Burner[];
+  kind: StationKind;
+  slots: Slot[];
 }
 
 export interface Counter {
   x: number;
   y: number;
-  /** Layers placed so far (always a prefix of LAYERS). */
-  stack: Layer[];
+  /** The dish being assembled here (null = nothing chosen yet). */
+  dish: DishId | null;
+  /** How many of its steps are on the plate. */
+  placed: number;
   burnt: boolean;
 }
 
-export interface Burger {
+/** A finished plate, in the chef's hands or being eaten. */
+export interface Plate {
+  dish: DishId;
   burnt: boolean;
 }
 
-export const sideDone = (p: Patty, side: 0 | 1) => p.cook[side] >= SIDE_TIME;
-export const pattyDone = (p: Patty) => sideDone(p, 0) && sideDone(p, 1);
-export const pattyBurnt = (p: Patty) => p.cook[0] >= BURN_TIME || p.cook[1] >= BURN_TIME;
-/** Pans come off only when both sides are cooked (or it's burnt anyway). */
-export const canPullPan = (b: Burner) => !!b.patty && (pattyDone(b.patty) || pattyBurnt(b.patty));
+const sideTime = (i: CookItem) => COOKABLES[i.id].done;
+const burnTime = (i: CookItem) => COOKABLES[i.id].burn;
+const sides = (i: CookItem) => COOKABLES[i.id].sides;
+
+export const sideDone = (i: CookItem, side: 0 | 1) => i.cook[side] >= sideTime(i);
+export const itemDone = (i: CookItem) => sideDone(i, 0) && (sides(i) === 1 || sideDone(i, 1));
+export const itemBurnt = (i: CookItem) => i.cook[0] >= burnTime(i) || i.cook[1] >= burnTime(i);
+/** Food comes off once it's cooked (both sides if it has two) — or burnt anyway. */
+export const canPull = (s: Slot) => !!s.item && (itemDone(s.item) || itemBurnt(s.item));
 /** Cooked side down, raw side up: time to flip. */
-export const wantsFlip = (p: Patty) => sideDone(p, p.down) && !sideDone(p, p.down === 0 ? 1 : 0);
+export const wantsFlip = (i: CookItem) => sides(i) === 2 && sideDone(i, i.down) && !sideDone(i, i.down === 0 ? 1 : 0);
+/** 0..1+ how cooked the side facing up looks (for colours). */
+export const cookLevel = (i: CookItem, side: 0 | 1) => i.cook[side] / sideTime(i);
 
-export const nextLayer = (c: Counter): Layer | undefined => LAYERS[c.stack.length];
-export const burgerComplete = (c: Counter) => c.stack.length === LAYERS.length;
+export const nextStep = (c: Counter): IngredientId | undefined => (c.dish ? DISHES[c.dish].steps[c.placed] : undefined);
+export const dishComplete = (c: Counter) => !!c.dish && c.placed === DISHES[c.dish].steps.length;
+
+/** Map characters for each station. */
+export const STATION_CHAR: Record<StationKind, string> = { estufa: 'G', comal: 'M', freidora: 'R' };
 
 interface Positioned {
   x: number;
@@ -58,96 +68,96 @@ interface Positioned {
 const key = (x: number, y: number) => `${x},${y}`;
 
 export class Kitchen {
-  readonly stoves = new Map<string, Stove>();
+  readonly stations = new Map<string, Station>();
   readonly counters = new Map<string, Counter>();
-  /** Cooked patties waiting to go into a burger (shared by all counters). */
-  readonly readyPatties: { burnt: boolean }[] = [];
-  /** Burgers set down on tables, by table tile. */
-  readonly tables = new Map<string, Burger>();
+  /** Cooked items waiting to go on a plate (shared by all counters). */
+  readonly ready = new Map<CookId, { burnt: boolean }[]>();
   /** What the chef is carrying. */
-  holding: Burger | null = null;
+  holding: Plate | null = null;
 
   constructor(map?: { positionsOf(ch: string): Positioned[] }) {
     if (map) this.sync(map);
   }
 
-  /** Add stations for new stoves/counters on the map, keeping existing ones as they are. */
+  /** Add stations/counters for new ones on the map, keeping existing ones as they are. */
   sync(map: { positionsOf(ch: string): Positioned[] }) {
-    for (const { x, y } of map.positionsOf('G')) {
-      if (this.stoves.has(key(x, y))) continue;
-      const burners = Array.from({ length: BURNERS_PER_STOVE }, () => ({ pan: false, patty: null }));
-      this.stoves.set(key(x, y), { x, y, burners });
+    for (const kind of Object.keys(STATION_CHAR) as StationKind[]) {
+      for (const { x, y } of map.positionsOf(STATION_CHAR[kind])) {
+        if (this.stations.has(key(x, y))) continue;
+        const slots = Array.from({ length: SLOTS_PER_STATION }, () => ({ pan: false, item: null }));
+        this.stations.set(key(x, y), { x, y, kind, slots });
+      }
     }
     for (const { x, y } of map.positionsOf('C')) {
-      if (!this.counters.has(key(x, y))) this.counters.set(key(x, y), { x, y, stack: [], burnt: false });
+      if (!this.counters.has(key(x, y))) this.counters.set(key(x, y), { x, y, dish: null, placed: 0, burnt: false });
     }
   }
 
-  stoveAt(x: number, y: number) {
-    return this.stoves.get(key(x, y));
+  stationAt(x: number, y: number) {
+    return this.stations.get(key(x, y));
   }
   counterAt(x: number, y: number) {
     return this.counters.get(key(x, y));
   }
-  tableBurger(x: number, y: number) {
-    return this.tables.get(key(x, y));
-  }
-  setTableBurger(x: number, y: number, burger: Burger) {
-    this.tables.set(key(x, y), burger);
-  }
-  takeTableBurger(x: number, y: number): Burger | undefined {
-    const b = this.tables.get(key(x, y));
-    this.tables.delete(key(x, y));
-    return b;
-  }
 
   update(dt: number) {
-    for (const stove of this.stoves.values()) {
-      for (const b of stove.burners) {
-        if (b.patty) b.patty.cook[b.patty.down] = Math.min(b.patty.cook[b.patty.down] + dt, 99);
+    for (const st of this.stations.values()) {
+      for (const s of st.slots) {
+        if (s.item) s.item.cook[s.item.down] = Math.min(s.item.cook[s.item.down] + dt, 99);
       }
     }
   }
 
-  /** Something is burning on a stove: smoke + fire alarm. */
+  /** Something is burning somewhere: smoke + fire alarm. */
   get burning(): boolean {
-    for (const stove of this.stoves.values()) {
-      if (stove.burners.some((b) => b.patty && pattyBurnt(b.patty))) return true;
+    for (const st of this.stations.values()) {
+      if (st.slots.some((s) => s.item && itemBurnt(s.item))) return true;
     }
     return false;
   }
 
-  flip(b: Burner) {
-    if (b.patty) b.patty.down = b.patty.down === 0 ? 1 : 0;
+  readyCount(id: CookId) {
+    return this.ready.get(id)?.length ?? 0;
   }
 
-  /** Move a finished pan's patty to the "ready" pile. */
-  pullPan(b: Burner): boolean {
-    if (!canPullPan(b)) return false;
-    this.readyPatties.push({ burnt: pattyBurnt(b.patty!) });
-    b.pan = false;
-    b.patty = null;
+  flip(s: Slot) {
+    if (s.item && sides(s.item) === 2) s.item.down = s.item.down === 0 ? 1 : 0;
+  }
+
+  /** Move finished food from a slot to the "ready" pile. */
+  pull(s: Slot): boolean {
+    if (!canPull(s)) return false;
+    const item = s.item!;
+    const pile = this.ready.get(item.id) ?? [];
+    pile.push({ burnt: itemBurnt(item) });
+    this.ready.set(item.id, pile);
+    s.item = null;
+    s.pan = false;
     return true;
   }
 
-  /** Try to add a layer to a counter's burger. False if it's not the next one. */
-  addLayer(c: Counter, layer: Layer): boolean {
-    if (layer !== nextLayer(c)) return false;
-    if (layer === 'patty') {
-      const p = this.readyPatties.shift();
-      if (!p) return false;
-      c.burnt = p.burnt;
+  /** Start a dish on a counter. */
+  choose(c: Counter, dish: DishId) {
+    Object.assign(c, { dish, placed: 0, burnt: false });
+  }
+
+  /** Try to add an ingredient to a counter's plate. False if it's not the next one (or none cooked). */
+  add(c: Counter, id: IngredientId): boolean {
+    if (id !== nextStep(c)) return false;
+    if (isCooked(id)) {
+      const item = this.ready.get(id)?.shift();
+      if (!item) return false;
+      if (item.burnt) c.burnt = true;
     }
-    c.stack.push(layer);
+    c.placed++;
     return true;
   }
 
-  /** Finished burger goes into the chef's hands. */
+  /** Finished plate goes into the chef's hands. */
   serve(c: Counter): boolean {
-    if (!burgerComplete(c) || this.holding) return false;
-    this.holding = { burnt: c.burnt };
-    c.stack = [];
-    c.burnt = false;
+    if (!dishComplete(c) || this.holding) return false;
+    this.holding = { dish: c.dish!, burnt: c.burnt };
+    Object.assign(c, { dish: null, placed: 0, burnt: false });
     return true;
   }
 }

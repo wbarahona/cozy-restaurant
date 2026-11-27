@@ -33,6 +33,6 @@ export class Clock {
     const m = Math.floor(this.minutes);
     const h24 = Math.floor(m / 60);
     const h = h24 % 12 || 12;
-    return `${h}:${String(m % 60).padStart(2, '0')} ${h24 < 12 ? 'AM' : 'PM'}`;
+    return `${h}:${String(m % 60).padStart(2, '0')} ${h24 < 12 ? 'am' : 'pm'}`;
   }
 }

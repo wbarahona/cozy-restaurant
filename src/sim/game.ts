@@ -3,7 +3,7 @@
 import { sideOf, LOT_PRICE, type Street, type Side } from '../street/model';
 import { PLAYER } from '../street/layout';
 import type { Wallet } from '../kitchen/economy';
-import { BURGER_PRICE } from '../kitchen/economy';
+import { AVERAGE_PRICE } from '../kitchen/menu';
 import { LifetimeStats, type DayStats } from '../game/stats';
 import { CHEF_TIERS, SimKitchen, hallCount, kitchenCount, makeRivals, type Rival, type Tier } from './business';
 
@@ -15,7 +15,7 @@ export interface Chef {
   branch: Side | null;
 }
 
-const NAMES = ['Rosa', 'Kenji', 'Marco', 'Amara', 'Luis', 'Ines', 'Theo', 'Priya', 'Sam', 'Noor', 'Ivan', 'Lena', 'Omar', 'Yuki', 'Bea', 'Tomas'];
+const NAMES = ['Doña Tere', 'Chepe', 'Toño', 'Lupe', 'Memo', 'Marta', 'Pancho', 'Chayo', 'Kike', 'Nena', 'Beto', 'Concha', 'Juancho', 'Mayra', 'Lito', 'Rosita'];
 
 /** Chefs per kitchen lot in a branch. */
 export const CHEFS_PER_KITCHEN = 2;
@@ -23,6 +23,8 @@ export const CHEFS_PER_KITCHEN = 2;
 export class Game {
   readonly rivals: Rival[] = makeRivals();
   readonly chefs: Chef[] = [];
+  /** The name of your glorieta (shown on the street). */
+  restaurantName = 'Mi glorieta';
   /** Totals over every finished day. */
   readonly lifetime = new LifetimeStats();
   /** Your branches' simulated kitchens (used only while you're elsewhere). */
@@ -162,7 +164,7 @@ export class Game {
       this.purse.money += earned;
       this.stats.served += served;
       this.stats.earned += earned;
-      this.stats.tips += earned - served * BURGER_PRICE;
+      this.stats.tips += earned - served * AVERAGE_PRICE;
       const crew = this.crew(side);
       this.stats.review(2 + crew.reduce((s, t) => s + t, 0) / crew.length, served);
     }

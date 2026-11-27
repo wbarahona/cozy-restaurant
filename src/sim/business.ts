@@ -3,7 +3,7 @@
 // how many dining halls there are.
 import type { Lot } from '../street/layout';
 import type { Side } from '../street/model';
-import { BURGER_PRICE } from '../kitchen/economy';
+import { AVERAGE_PRICE } from '../kitchen/menu';
 
 export type Tier = 1 | 2 | 3;
 
@@ -50,7 +50,7 @@ export class SimKitchen {
       // Each customer is served by one of the chefs, weighted by how much they cook.
       let pick = Math.random() * capacity;
       const chef = chefs.find((t) => (pick -= CHEF_TIERS[t].perHour) < 0) ?? chefs[0];
-      earned += BURGER_PRICE + CHEF_TIERS[chef].tip;
+      earned += AVERAGE_PRICE + CHEF_TIERS[chef].tip;
       this.today.customers++;
     }
     this.today.earned += earned;

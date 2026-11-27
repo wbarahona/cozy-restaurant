@@ -1,3 +1,4 @@
+import { lps } from '../ui/format';
 import type { Scene } from '../engine/scene';
 import type { UI } from '../ui/ui';
 import type { Wallet } from '../kitchen/economy';
@@ -7,7 +8,7 @@ import type { Game } from '../sim/game';
 import { drawBackdrop } from './closeup';
 import { chefIcon, starIcons } from '../ui/icons';
 
-const BRANCH_NAME: Record<Side, string> = { north: 'Main', south: 'Across' };
+const BRANCH_NAME: Record<Side, string> = { north: 'Principal', south: 'Enfrente' };
 
 /** Hire chefs, send them to a branch, or let them go. */
 export class StaffScene implements Scene {
@@ -27,7 +28,7 @@ export class StaffScene implements Scene {
   }
 
   get hud() {
-    return { label: 'Close', action: this.close };
+    return { label: 'Cerrar', action: this.close };
   }
 
   enter() {
@@ -52,8 +53,8 @@ export class StaffScene implements Scene {
     this.panel = p;
     const g = this.game;
 
-    p.append(this.el('div', 'buy-title', 'Staff'));
-    p.append(this.el('div', 'buy-sub', `Wages $${g.wages}/day · chefs run branches while you're away`));
+    p.append(this.el('div', 'buy-title', 'Personal'));
+    p.append(this.el('div', 'buy-sub', `Sueldos ${lps(g.wages)}/día · los cocineros atienden cuando usted no está`));
 
     // Room per branch.
     const rooms = this.el('div', 'staff-rooms');
@@ -64,7 +65,7 @@ export class StaffScene implements Scene {
 
     // Your chefs.
     const list = this.el('div', 'staff-list');
-    if (!g.chefs.length) list.append(this.el('div', 'staff-empty', 'No chefs yet. Hire one below.'));
+    if (!g.chefs.length) list.append(this.el('div', 'staff-empty', 'Todavía no hay cocineros. Contrate uno abajo.'));
     for (const chef of g.chefs) {
       const row = this.el('div', 'staff-row');
       // Chef icon, then name with their stars underneath.
@@ -75,13 +76,13 @@ export class StaffScene implements Scene {
       row.append(who);
       const btns = this.el('div', 'staff-btns');
       for (const side of [...this.branches(), null] as (Side | null)[]) {
-        const b = this.ui.button(side ? BRANCH_NAME[side] : 'Off', 'btn-chip', () => {
-          if (!g.assign(chef.id, side)) this.ui.toast(`${side ? BRANCH_NAME[side] : ''} has no room (2 chefs per kitchen)`);
+        const b = this.ui.button(side ? BRANCH_NAME[side] : 'Libre', 'btn-chip', () => {
+          if (!g.assign(chef.id, side)) this.ui.toast(`${side ? BRANCH_NAME[side] : ''} ya está lleno (2 cocineros por cocina)`);
           this.build();
         }, btns);
         if (chef.branch === side) b.classList.add('on');
       }
-      this.ui.button('Fire', 'btn-chip btn-fire', () => {
+      this.ui.button('Despedir', 'btn-chip btn-fire', () => {
         g.fire(chef.id);
         this.build();
       }, btns);
@@ -91,7 +92,7 @@ export class StaffScene implements Scene {
     p.append(list);
 
     // Hiring.
-    p.append(this.el('div', 'staff-hire-title', 'Hire'));
+    p.append(this.el('div', 'staff-hire-title', 'Contratar'));
     const hire = this.el('div', 'staff-hire');
     for (const tier of [1, 2, 3] as Tier[]) {
       const t = CHEF_TIERS[tier];
@@ -99,13 +100,13 @@ export class StaffScene implements Scene {
       const st = this.el('div', 'staff-stars');
       st.append(starIcons(tier));
       card.append(st);
-      card.append(this.el('div', 'staff-info', `${t.perHour} burgers/h · tip $${t.tip}`));
-      card.append(this.el('div', 'staff-info', `$${t.wage}/day`));
-      const b = this.ui.button(`$${t.hire}`, 'btn-buy', () => {
+      card.append(this.el('div', 'staff-info', `${t.perHour} platos/h · propina ${lps(t.tip)}`));
+      card.append(this.el('div', 'staff-info', `${lps(t.wage)}/día`));
+      const b = this.ui.button(`${lps(t.hire)}`, 'btn-buy', () => {
         const chef = g.hire(tier);
         if (chef) {
           this.ui.hud.bumpMoney();
-          this.ui.toast(`${chef.name} joined! Assign them to a branch`);
+          this.ui.toast(`¡${chef.name} ya es del equipo! Asígnele una sucursal`);
         }
         this.build();
       }, card);

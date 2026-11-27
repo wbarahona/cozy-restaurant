@@ -34,6 +34,7 @@ export const TILE_PALETTE = {
   N: '#4a4f54', // grill dark
   B: '#2c2f33', // grill grate
   Q: '#d6cfc2', // pavement
+  Z: '#d9a440', // frying oil
   R: '#bdb5a6', // pavement joints
 } as const;
 
@@ -414,4 +415,44 @@ export const DOOR_OPEN_STREET = [
   '.dfeQQQQRQQQQQd.',
   '.dfeQQQQRQQQQQd.',
   '.dfeQQQQRQQQQQd.',
+];
+
+// Comal: a round iron griddle set into a counter (flush against the wall).
+export const COMAL = [
+  'oooooooooooooooo',
+  'oSSSSSSSSSSSSSSo',
+  'oSSooooooooooSSo',
+  'oSoNNNNNNNNNNoSo',
+  'oSoNBNNNNNNBNoSo',
+  'oSoNNNNNNNNNNoSo',
+  'oSSooooooooooSSo',
+  'oooooooooooooooo',
+  'offffffffffffffo',
+  'offffffooffffffo',
+  'offffffffffffffo',
+  'offffffffffffffo',
+  'offffffffffffffo',
+  'oeeeeeeeeeeeeeeo',
+  'oooooooooooooooo',
+  '................',
+];
+
+// Freidora: a steel fryer with a vat of oil and basket handles.
+export const FREIDORA = [
+  'oooooooooooooooo',
+  'oMMMMMMMMMMMMMMo',
+  'oMooooooooooooMo',
+  'oMoZZZZZZZZZZoMo',
+  'oMoZoZZZZZoZZoMo',
+  'oMoZZZZZZZZZZoMo',
+  'oMooooooooooooMo',
+  'oooooooooooooooo',
+  'oMMMMMMMMMMMMMMo',
+  'oMMNMMMMMMMMNMMo',
+  'oMMMMMMMMMMMMMMo',
+  'oMMMMMMMMMMMMMMo',
+  'oMMMMMMMMMMMMMMo',
+  'oMMMMMMMMMMMMMMo',
+  'oooooooooooooooo',
+  '................',
 ];

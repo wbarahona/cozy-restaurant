@@ -5,7 +5,6 @@ export interface Wallet {
   money: number;
 }
 
-export const BURGER_PRICE = 10;
 
 /** Tip by how long the customer waited at their table, fastest first. */
 const SPEED_TIPS: [withinSeconds: number, tip: number][] = [
@@ -18,12 +17,13 @@ export interface Payment {
   price: number;
   tip: number;
   burnt: boolean;
+  knockoff: boolean;
 }
 
-/** What a customer pays after eating. Burnt food still gets paid for, but no tip. */
-export function paymentFor(waited: number, burnt: boolean): Payment {
-  const tip = burnt ? 0 : SPEED_TIPS.find(([within]) => waited <= within)![1];
-  return { price: BURGER_PRICE, tip, burnt };
+/** What a customer pays after eating. Burnt food or a knock-off still gets paid for, but no tip. */
+export function paymentFor(waited: number, burnt: boolean, price: number, knockoff = false): Payment {
+  const tip = burnt || knockoff ? 0 : SPEED_TIPS.find(([within]) => waited <= within)![1];
+  return { price, tip, burnt, knockoff };
 }
 
 export const total = (p: Payment) => p.price + p.tip;

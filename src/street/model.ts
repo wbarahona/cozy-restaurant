@@ -47,15 +47,15 @@ export class Street {
       // New side of the street: needs a whole column, kitchen behind a dining hall.
       const back = this.lot(lot.col, backRow(north))!;
       const front = this.lot(lot.col, streetRow(north))!;
-      if (back.owner || front.owner) return { error: 'Across the street you need 2 empty lots in one column' };
+      if (back.owner || front.owner) return { error: 'Enfrente necesita 2 lotes libres en la misma columna' };
       // Keep at least one empty lot between your new branch and any rival.
       const tooClose = this.lots.some((l) => l.owner && !l.owner.player && isNorth(l.row) === north && Math.abs(l.col - lot.col) < 2);
-      if (tooClose) return { error: 'Leave at least one empty lot next to a rival' };
+      if (tooClose) return { error: 'Deje al menos un lote libre junto a la competencia' };
       return { kind: 'pair', lots: [back, front], price: PAIR_PRICE };
     }
 
     const near = this.neighbours(lot).filter((l) => l.owner?.player);
-    if (!near.length) return { error: 'It must touch your restaurant' };
+    if (!near.length) return { error: 'Tiene que estar pegado a su negocio' };
 
     // Kitchens only in the back row. A back-row dining hall needs a dining
     // hall next to it, so customers can walk in from the street.

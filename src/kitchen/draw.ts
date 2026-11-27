@@ -1,7 +1,6 @@
-// Pixel-art drawing for the kitchen close-ups. These are drawn with
+// Pixel-art drawing helpers for the kitchen close-ups. These are drawn with
 // rectangles (not string grids) because they're bigger, change colour
 // while cooking, and come in several sizes.
-import { BURN_TIME, SIDE_TIME, type Layer, type Patty } from './model';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -79,21 +78,6 @@ export function pill(ctx: Ctx, x: number, y: number, w: number, h: number, fill:
   ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
 }
 
-// ---------- Cooking colours ----------
-
-const RAW = [232, 130, 138];
-const DONE = [156, 88, 52];
-const DARK = [104, 58, 34];
-const mix = (a: number[], b: number[], t: number) =>
-  `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',')})`;
-
-/** Pink → brown while cooking, darker while overcooking, black once burnt. */
-export function cookColor(seconds: number): string {
-  if (seconds >= BURN_TIME) return C.burnt;
-  if (seconds < SIDE_TIME) return mix(RAW, DONE, seconds / SIDE_TIME);
-  return mix(DONE, DARK, (seconds - SIDE_TIME) / (BURN_TIME - SIDE_TIME));
-}
-
 // ---------- Stove pieces (seen from above) ----------
 
 export const PAN_R = 19;
@@ -123,148 +107,12 @@ export function drawPan(ctx: Ctx, cx: number, cy: number) {
   disc(ctx, cx, cy, PAN_R - 4, C.panInner);
 }
 
-const RAW_PATTY: Patty = { down: 0, cook: [0, 0] };
-
-/** Patty seen from above: the rim shows the side on the heat, the middle the side facing up. */
-export function drawPattyTop(ctx: Ctx, cx: number, cy: number, p: Patty = RAW_PATTY) {
-  const up = p.down === 0 ? 1 : 0;
-  disc(ctx, cx, cy, 12, C.outline);
-  disc(ctx, cx, cy, 11, cookColor(p.cook[p.down]));
-  disc(ctx, cx, cy, 7, cookColor(p.cook[up]));
-  ctx.globalAlpha = 0.18;
-  for (const [dx, dy] of [[-4, -3], [2, -5], [5, 1], [-2, 3], [1, 6], [-6, 2]]) {
-    rect(ctx, cx + dx, cy + dy, 1, 1, C.outline);
-  }
-  ctx.globalAlpha = 1;
-}
-
-/** Little green check mark (patty ready to pull). */
 export function drawCheck(ctx: Ctx, cx: number, cy: number) {
   const pts = [[-3, 0], [-2, 1], [-1, 2], [0, 1], [1, 0], [2, -1], [3, -2]];
   for (const [dx, dy] of pts) rect(ctx, cx + dx - 1, cy + dy - 1, 3, 3, C.outline);
   for (const [dx, dy] of pts) rect(ctx, cx + dx, cy + dy, 1, 1, C.check);
 }
 
-// ---------- Burger layers (seen from the side) ----------
-
-const SHAPE: Record<Layer, [ratio: number, min: number]> = {
-  bottomBun: [0.16, 4],
-  patty: [0.14, 3],
-  cheese: [0.06, 2],
-  lettuce: [0.07, 2],
-  tomato: [0.07, 2],
-  sauce: [0.04, 1],
-  topBun: [0.3, 5],
-};
-
-/** Height of a layer drawn `w` wide. `thick` > 1 makes chunkier icons. */
-export const layerHeight = (layer: Layer, w: number, thick = 1) =>
-  Math.max(SHAPE[layer][1], Math.round(w * SHAPE[layer][0] * thick));
-
-/** Draws one layer centered on cx, sitting on `bottom`. Returns its height. */
-export function drawLayer(ctx: Ctx, layer: Layer, cx: number, bottom: number, w: number, opts: { burnt?: boolean; thick?: number } = {}): number {
-  const h = layerHeight(layer, w, opts.thick);
-  const x = Math.round(cx - w / 2);
-  const top = bottom - h;
-
-  switch (layer) {
-    case 'bottomBun':
-      pill(ctx, x, top, w, h, C.bun);
-      rect(ctx, x + 1, top + 1, w - 2, 1, C.bunLight);
-      rect(ctx, x + 1, bottom - 2, w - 2, 1, C.bunDark);
-      break;
-    case 'patty':
-      pill(ctx, x - 1, top, w + 2, h, opts.burnt ? C.burnt : C.meat);
-      rect(ctx, x + 1, top + 1, w - 2, 1, opts.burnt ? C.burntLight : C.meatLight);
-      break;
-    case 'cheese':
-      rect(ctx, x - 2, top, w + 4, h, C.cheese);
-      rect(ctx, x + Math.round(w * 0.2), bottom, 2, 2, C.cheese); // drips
-      rect(ctx, x + Math.round(w * 0.72), bottom, 2, 3, C.cheese);
-      break;
-    case 'lettuce':
-      rect(ctx, x - 2, top, w + 4, h, C.lettuce);
-      for (let i = 0; i < w + 4; i += 4) rect(ctx, x - 2 + i, top - 1, 2, 1, C.lettuce);
-      rect(ctx, x - 2, bottom - 1, w + 4, 1, C.lettuceDark);
-      break;
-    case 'tomato': {
-      const half = Math.floor(w / 2) - 1;
-      pill(ctx, x, top, half, h, C.tomato, C.tomatoDark);
-      pill(ctx, x + w - half, top, half, h, C.tomato, C.tomatoDark);
-      break;
-    }
-    case 'sauce':
-      rect(ctx, x + 1, top, w - 2, h, C.sauce);
-      rect(ctx, x + Math.round(w * 0.35), bottom, 1, 2, C.sauce);
-      rect(ctx, x + Math.round(w * 0.6), bottom, 1, 1, C.sauce);
-      break;
-    case 'topBun': {
-      const r = w / 2;
-      const c = Math.round(cx);
-      for (let row = 0; row < h; row++) {
-        const v = (h - row - 0.5) / h;
-        const hw = Math.max(1, Math.round(r * Math.sqrt(1 - v * v)));
-        rect(ctx, c - hw, top + row, hw * 2, 1, C.outline);
-        if (row > 0 && row < h - 1) rect(ctx, c - hw + 1, top + row, hw * 2 - 2, 1, row < h * 0.35 ? C.bunLight : C.bun);
-      }
-      const dot = w > 40 ? 2 : 1;
-      for (const [fx, fy] of [[-0.45, 0.4], [-0.15, 0.22], [0.2, 0.3], [0.5, 0.55], [-0.3, 0.62], [0.05, 0.55]]) {
-        rect(ctx, c + Math.round(fx * r), top + Math.round(fy * h), dot, 1, C.sesame);
-      }
-      break;
-    }
-  }
-  return h;
-}
-
-/** Ingredient as shown in the counter tray: chunky, recognisable, fits a 24px slot. */
-export function drawIcon(ctx: Ctx, layer: Layer, cx: number, cy: number) {
-  switch (layer) {
-    case 'bottomBun':
-      drawLayer(ctx, layer, cx, cy + 4, 20, { thick: 2.4 });
-      return;
-    case 'topBun':
-      drawLayer(ctx, layer, cx, cy + 5, 22, { thick: 1.6 });
-      return;
-    case 'patty': // cooked patty from above
-      disc(ctx, cx, cy, 9, C.outline);
-      disc(ctx, cx, cy, 8, C.meat);
-      disc(ctx, cx, cy, 5, C.meatLight);
-      rect(ctx, cx - 3, cy - 1, 1, 1, C.meat);
-      rect(ctx, cx + 2, cy + 2, 1, 1, C.meat);
-      return;
-    case 'cheese': // a square slice with holes
-      pill(ctx, cx - 8, cy - 8, 16, 16, C.cheese);
-      disc(ctx, cx - 3, cy - 3, 1, '#d9a520');
-      disc(ctx, cx + 3, cy + 2, 2, '#d9a520');
-      rect(ctx, cx - 4, cy + 4, 2, 1, '#d9a520');
-      return;
-    case 'lettuce': // a ruffled leaf
-      disc(ctx, cx, cy, 9, C.lettuceDark);
-      disc(ctx, cx, cy, 8, C.lettuce);
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2;
-        disc(ctx, cx + Math.cos(a) * 7, cy + Math.sin(a) * 7, 2, C.lettuce);
-      }
-      rect(ctx, cx, cy - 6, 1, 12, '#a4dc8a');
-      rect(ctx, cx - 3, cy - 2, 3, 1, '#a4dc8a');
-      rect(ctx, cx + 1, cy + 1, 3, 1, '#a4dc8a');
-      return;
-    case 'tomato': // a round slice with seeds
-      disc(ctx, cx, cy, 9, C.tomatoDark);
-      disc(ctx, cx, cy, 8, C.tomato);
-      disc(ctx, cx, cy, 5, '#f07a6e');
-      for (const [dx, dy] of [[-3, -2], [2, -3], [3, 2], [-2, 3]]) rect(ctx, cx + dx, cy + dy, 1, 2, '#ffe08a');
-      return;
-    case 'sauce': // squeeze bottle
-      pill(ctx, cx - 2, cy - 11, 4, 4, C.white);
-      pill(ctx, cx - 4, cy - 8, 8, 17, C.sauce);
-      rect(ctx, cx - 3, cy - 1, 6, 3, C.white);
-      return;
-  }
-}
-
-/** Bouncing "drag me next" arrow pointing down. */
 export function drawArrow(ctx: Ctx, cx: number, top: number) {
   rect(ctx, cx - 2, top, 5, 5, C.outline);
   rect(ctx, cx - 1, top, 3, 5, C.flameB);
@@ -289,40 +137,6 @@ export function drawAlarm(ctx: Ctx, x: number, y: number, ringing: boolean, time
 }
 
 /** Gold coin (wallet icon). */
-export function drawCoin(ctx: Ctx, cx: number, cy: number) {
-  disc(ctx, cx, cy, 5, C.outline);
-  disc(ctx, cx, cy, 4, '#f4c542');
-  disc(ctx, cx, cy, 2, '#d9a520');
-  rect(ctx, cx - 2, cy - 3, 2, 1, '#fff3b0');
-  rect(ctx, cx, cy - 1, 1, 3, '#fff3b0');
-}
-
-// ---------- Tiny versions for the restaurant map ----------
-
-const MINI: Record<Layer, [h: number, color: string]> = {
-  bottomBun: [2, C.bun],
-  patty: [1, C.meat],
-  cheese: [1, C.cheese],
-  lettuce: [1, C.lettuce],
-  tomato: [1, C.tomato],
-  sauce: [1, C.sauce],
-  topBun: [2, C.bun],
-};
-
-/** A few-pixel burger (or partial burger) for counters, tables and the chef's hands. */
-export function drawMiniBurger(ctx: Ctx, layers: readonly Layer[], cx: number, bottom: number, w: number, burnt = false) {
-  let y = Math.round(bottom);
-  const x = Math.round(cx - w / 2);
-  const total = layers.reduce((s, l) => s + MINI[l][0], 0);
-  rect(ctx, x - 1, y - total - 1, w + 2, total + 2, C.outline);
-  for (const l of layers) {
-    const [h, color] = MINI[l];
-    y -= h;
-    const inset = l === 'topBun' ? 1 : 0;
-    rect(ctx, x + inset, y, w - inset * 2, h, l === 'patty' && burnt ? C.burnt : color);
-  }
-}
-
 // ---------- Smoke & steam ----------
 
 interface Puff {

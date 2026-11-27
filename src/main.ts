@@ -10,7 +10,8 @@ import type { Scene } from './engine/scene';
 import { UI } from './ui/ui';
 import { Kitchen } from './kitchen/model';
 import { WorldScene } from './scenes/world';
-import { StoveScene } from './scenes/stove';
+import { StationScene } from './scenes/station';
+import { cookableDishes } from './kitchen/menu';
 import { CounterScene } from './scenes/counter';
 import { StreetScene, STREET_GEO } from './scenes/street';
 import { Street, type Side } from './street/model';
@@ -57,6 +58,9 @@ function go(next: Scene) {
   ui.hud.setButton(next.hud);
 }
 
+/** Dishes you can make today: unlocked by day, plus signatures of rivals you've bought. */
+const menu = () => cookableDishes(clock.day, (rivalId) => !game.rival(rivalId));
+
 // One WorldScene per branch (side of the street), created when first visited.
 // Only the branch you're in runs; the other one is frozen until you return.
 const branches = new Map<Side, WorldScene>();
@@ -74,9 +78,10 @@ function branch(side: Side): WorldScene {
       purse,
       ui,
       {
-      openStove: (stove) => go(new StoveScene(kitchen, stove, ui, back)),
-      openCounter: (counter) => go(new CounterScene(kitchen, counter, ui, back)),
-      openStreet,
+        openStation: (station) => go(new StationScene(kitchen, station, ui, back, menu())),
+        openCounter: (counter) => go(new CounterScene(kitchen, counter, ui, back, menu())),
+        openStreet,
+        menu,
       },
       { clock, stats },
     );

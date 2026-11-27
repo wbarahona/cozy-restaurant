@@ -129,6 +129,7 @@ canvas {
 
 .ui-toast {
   position: absolute;
+  z-index: 4; /* above panels */
   top: calc(var(--px) * 34);
   left: 50%;
   transform: translate(-50%, calc(var(--px) * -4));
@@ -258,6 +259,7 @@ canvas {
 
 .ui-panel {
   position: absolute;
+  z-index: 3; /* above street signs and speech */
   pointer-events: auto;
 }
 
@@ -321,7 +323,7 @@ canvas {
 .hud-money {
   position: absolute;
   top: calc(var(--px) * 4);
-  left: calc(var(--px) * 16);
+  left: calc(var(--px) * 18);
   font-size: calc(var(--px) * 9);
   font-weight: 700;
   color: #ffd75e;
@@ -545,6 +547,10 @@ canvas {
   color: #9c3f2c;
 }
 
+.name-input {
+  width: calc(var(--px) * 96);
+}
+
 .offer-input {
   width: calc(var(--px) * 56);
   padding: calc(var(--px) * 2) calc(var(--px) * 3);
@@ -578,6 +584,15 @@ canvas {
   color: #d32323;
 }
 
+.rival-signature {
+  display: flex;
+  gap: calc(var(--px) * 3);
+  align-items: center;
+  justify-content: center;
+  margin-top: calc(var(--px) * 4);
+  font-size: calc(var(--px) * 6);
+}
+
 .rival-crew {
   display: flex;
   gap: calc(var(--px) * 6);
@@ -605,7 +620,7 @@ canvas {
 
 .btn-mystats {
   bottom: calc(var(--px) * 5);
-  left: calc(var(--px) * 44);
+  left: calc(var(--px) * 47);
   padding: calc(var(--px) * 1) calc(var(--px) * 5);
   font-size: calc(var(--px) * 7);
 }
@@ -615,4 +630,73 @@ canvas {
   left: calc(var(--px) * 4);
   padding: calc(var(--px) * 1) calc(var(--px) * 5);
   font-size: calc(var(--px) * 7);
+}
+
+/* ---------- Customer speech ---------- */
+
+.ui-speech {
+  position: absolute;
+  z-index: 2;
+  padding: calc(var(--px) * 1) calc(var(--px) * 3);
+  font-size: calc(var(--px) * 6);
+  font-weight: 700;
+  color: #3b2a20;
+  white-space: nowrap;
+  background: #fff8e7;
+  border: calc(var(--px) * 0.5) solid #3b2a20;
+  border-radius: calc(var(--px) * 3);
+  translate: -50% -100%;
+  pointer-events: none;
+  animation: speech 2.8s ease-out forwards;
+}
+
+@keyframes speech {
+  0% {
+    opacity: 0;
+    translate: -50% -80%;
+  }
+  10%,
+  80% {
+    opacity: 1;
+    translate: -50% -100%;
+  }
+  100% {
+    opacity: 0;
+    translate: -50% -130%;
+  }
+}
+
+/* ---------- Counter: dish picker ---------- */
+
+.dish-picker {
+  top: calc(var(--px) * 60);
+}
+
+.dish-list {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--px) * 3);
+  margin-top: calc(var(--px) * 5);
+}
+
+.ui-btn.dish-btn {
+  padding: calc(var(--px) * 3);
+  font-size: calc(var(--px) * 7);
+}
+
+.counter-title {
+  top: calc(var(--px) * 26) !important;
+  font-size: calc(var(--px) * 8);
+  color: #3b2a20;
+}
+
+.ui-btn.btn-drop {
+  position: absolute;
+  top: calc(var(--px) * 100);
+  right: calc(var(--px) * 6);
+}
+
+.board-count {
+  transform: none;
+  color: #3b2a20;
 }

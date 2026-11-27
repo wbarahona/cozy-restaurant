@@ -2,6 +2,8 @@
 import { makeSprite } from '../gfx/pixelart';
 import { makeChefFrames } from '../entities/chefSprites';
 import { gp } from './ui';
+import { drawDish } from '../kitchen/food';
+import type { DishId } from '../kitchen/menu';
 
 const STAR = [
   '...o...',
@@ -99,4 +101,20 @@ export function chomprLogo(): HTMLSpanElement {
   word.textContent = 'chompr';
   logo.append(pixelImg(burstUrl, 7, 7, 'burst'), word);
   return logo;
+}
+
+const dishCache = new Map<string, string>();
+
+/** A dish's pixel icon as an image (for HTML panels). */
+export function dishIcon(dish: DishId): HTMLImageElement {
+  let url = dishCache.get(dish);
+  if (!url) {
+    const c = document.createElement('canvas');
+    c.width = 20;
+    c.height = 14;
+    drawDish(c.getContext('2d')!, dish, 10, 7);
+    url = c.toDataURL();
+    dishCache.set(dish, url);
+  }
+  return pixelImg(url, 20, 14, 'dish');
 }

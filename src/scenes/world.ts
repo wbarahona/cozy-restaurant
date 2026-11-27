@@ -1,3 +1,4 @@
+import { lps } from '../ui/format';
 import type { Scene } from '../engine/scene';
 import { VIEW_W, VIEW_H } from '../engine/screen';
 import { makeChefFrames } from '../entities/chefSprites';
@@ -13,12 +14,14 @@ import type { DayStats } from '../game/stats';
 import { TILE } from '../world/tiles';
 import type { Pt } from '../world/pathfind';
 import { setText, type UI } from '../ui/ui';
-import { pattyBurnt, type Counter, type Kitchen, type Stove } from '../kitchen/model';
-import { C, cookColor, drawAlarm, drawCoin, drawMiniBurger, rect, Smoke } from '../kitchen/draw';
+import { itemBurnt, type Counter, type Kitchen, type Station } from '../kitchen/model';
+import { C, drawAlarm, rect, Smoke } from '../kitchen/draw';
+import { drawDish } from '../kitchen/food';
+import { DISHES, SIGNATURES, type DishId } from '../kitchen/menu';
 import { total, type Payment, type Wallet } from '../kitchen/economy';
 import { applyWash, glow, lightAt, windowLightAt } from '../game/lighting';
 import { Customer, IMPATIENT_AT, type Seat } from '../entities/customer';
-import { drawGrumpyBubble, drawHeartBubble, drawOrderBubble } from '../entities/bubbles';
+import { drawHeartBubble, drawMenuBubble, drawOrderBubble, drawStormBubble, drawSweat, drawYumBubble } from '../entities/bubbles';
 
 /** Seconds between customers arriving (random in this range). */
 const ARRIVAL_EVERY: [number, number] = [20, 30];
@@ -29,12 +32,15 @@ const ARRIVAL_EVERY: [number, number] = [20, 30];
 const MAX_PENDING_ORDERS = 2;
 /** When the cap (or a full room) holds someone back, how soon to check again. */
 const AFTER_SERVED_DELAY = 4;
-const BURGER: ['bottomBun', 'patty', 'cheese', 'lettuce', 'topBun'] = ['bottomBun', 'patty', 'cheese', 'lettuce', 'topBun'];
+/** Chance a customer asks for a rival's signature dish (from day 2). */
+const SIGNATURE_CHANCE = 0.25;
 
 export interface WorldActions {
-  openStove(stove: Stove): void;
+  openStation(station: Station): void;
   openCounter(counter: Counter): void;
   openStreet(): void;
+  /** Dishes you can make right now. */
+  menu(): DishId[];
 }
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
@@ -158,7 +164,7 @@ export class WorldScene implements Scene {
   }
 
   get hud() {
-    return { label: 'Street', action: () => this.actions.openStreet() };
+    return { label: 'Calle', action: () => this.actions.openStreet() };
   }
 
   enter() {
@@ -176,11 +182,19 @@ export class WorldScene implements Scene {
     this.nextArrival = 2;
   }
 
+  /** A customer's line pops up over their head (only while you're looking). */
+  private speak(c: Customer, text: string) {
+    if (!this.visible) return;
+    const x = c.seated ? c.seat.x : c.walker.drawX;
+    const y = c.seated ? c.seat.y : c.walker.drawY;
+    this.ui.speech(text, this.offsetX + (x + 0.5) * TILE, this.offsetY + y * TILE - 16);
+  }
+
   /** A customer finished eating and paid. */
   private pay(c: Customer, p: Payment) {
     const amount = total(p);
     this.purse.money += amount;
-    const note = p.burnt ? 'burnt · no tip' : `tip $${p.tip}`;
+    const note = p.burnt ? 'quemado · sin propina' : `propina ${lps(p.tip)}`;
     this.stats.served++;
     this.stats.earned += amount;
     this.stats.tips += p.tip;
@@ -188,10 +202,10 @@ export class WorldScene implements Scene {
     // Chompr review: 5★ fast, 4★ OK, 3★ slow, 2★ burnt.
     this.stats.review(p.burnt ? 2 : p.tip >= 5 ? 5 : p.tip >= 3 ? 4 : 3);
     if (this.visible) {
-      this.ui.floatText([`+$${amount}`, note], this.offsetX + c.seat.x * TILE + 8, this.offsetY + c.seat.y * TILE - 22);
+      this.ui.floatText([`+${lps(amount)}`, note], this.offsetX + c.seat.x * TILE + 8, this.offsetY + c.seat.y * TILE - 22);
       this.ui.hud.bumpMoney();
     } else {
-      this.ui.toast(`A customer paid $${amount} (${note})`);
+      this.ui.toast(`Un cliente pagó ${lps(amount)} (${note})`);
     }
   }
 
@@ -199,27 +213,35 @@ export class WorldScene implements Scene {
   private interact({ x, y }: Pt) {
     const k = this.kitchen;
     switch (this.map.charAt(x, y)) {
-      case 'G': {
-        const stove = k.stoveAt(x, y);
-        if (stove) this.actions.openStove(stove);
+      case 'G':
+      case 'M':
+      case 'R': {
+        const station = k.stationAt(x, y);
+        if (station) this.actions.openStation(station);
         break;
       }
       case 'C': {
         const counter = k.counterAt(x, y);
         if (!counter) break;
-        if (k.holding) this.ui.toast('Hands full! Serve that burger first');
+        if (k.holding) this.ui.toast('¡Manos llenas! Sirva ese plato primero');
         else this.actions.openCounter(counter);
         break;
       }
-      case 'T':
-        if (!k.holding) break;
-        if (k.tableBurger(x, y)) {
-          this.ui.toast('This table already has a burger');
-        } else {
-          k.setTableBurger(x, y, k.holding);
+      case 'T': {
+        const plate = k.holding;
+        if (!plate) break;
+        // Give it to whoever at this table ordered it (longest wait first).
+        const diner = this.customers
+          .filter((c) => c.waitingForFood && !c.deciding && c.seat.table.x === x && c.seat.table.y === y && c.accepts(plate.dish))
+          .sort((a, b) => b.waited - a.waited)[0];
+        if (diner) {
+          diner.serve(plate);
           k.holding = null;
+        } else {
+          this.ui.toast(`Nadie en esa mesa pidió ${DISHES[plate.dish].name.toLowerCase()}`);
         }
         break;
+      }
     }
   }
 
@@ -262,18 +284,32 @@ export class WorldScene implements Scene {
     // Stepping into a doorway "bumps" the door open.
     this.doors.update(dt, (x, y) => this.collision.isOccupied(x, y));
 
-    // Steam from cooking stoves, thick smoke from burning ones.
-    for (const stove of this.kitchen.stoves.values()) {
-      const sx = this.offsetX + stove.x * TILE + 8;
-      const sy = this.offsetY + stove.y * TILE + 2;
-      for (const b of stove.burners) {
-        if (!b.patty) continue;
-        if (pattyBurnt(b.patty)) this.smoke.spray(dt, 6, sx, sy, true);
+    // Steam from cooking stations, thick smoke from burning ones.
+    for (const st of this.kitchen.stations.values()) {
+      const sx = this.offsetX + st.x * TILE + 8;
+      const sy = this.offsetY + st.y * TILE + 2;
+      for (const s of st.slots) {
+        if (!s.item) continue;
+        if (itemBurnt(s.item)) this.smoke.spray(dt, 6, sx, sy, true);
         else this.smoke.spray(dt, 2, sx, sy, false);
       }
     }
     this.smoke.update(dt);
     this.updateCustomers(dt);
+  }
+
+  /**
+   * What a new customer wants: something from your menu, or (sometimes, from
+   * day 2) a rival's signature dish — served as the real thing if you own that
+   * rival, otherwise you can only give them the knock-off.
+   */
+  private pickOrder(): DishId {
+    const menu = this.actions.menu();
+    const regular = menu.filter((d) => DISHES[d].unlockDay || DISHES[d].signatureOf);
+    if (this.clock.day >= 2 && Math.random() < SIGNATURE_CHANCE) {
+      return SIGNATURES[Math.floor(Math.random() * SIGNATURES.length)];
+    }
+    return regular[Math.floor(Math.random() * regular.length)];
   }
 
   /** Orders not served yet: customers walking in or seated waiting for food. */
@@ -293,8 +329,9 @@ export class WorldScene implements Scene {
       // No new customers after last call.
       const roomForOrder = this.pendingOrders < MAX_PENDING_ORDERS && !this.clock.lastCall;
       if (roomForOrder && free.length && door) {
-        const c = new Customer(free[Math.floor(Math.random() * free.length)], door, this.collision, this.side === 'north' ? 'down' : 'up');
+        const c = new Customer(free[Math.floor(Math.random() * free.length)], door, this.collision, this.pickOrder(), this.side === 'north' ? 'down' : 'up');
         c.onPay = (p) => this.pay(c, p);
+        c.onSay = (text) => this.speak(c, text);
         c.onGrumpy = () => {
           this.stats.grumpy++;
           this.stats.review(1); // left without food: 1★
@@ -310,15 +347,6 @@ export class WorldScene implements Scene {
 
     for (const c of this.customers) c.update(dt);
 
-    // A burger on a table goes to whoever there has waited longest.
-    for (const [k] of this.kitchen.tables) {
-      const [x, y] = k.split(',').map(Number);
-      const diner = this.customers
-        .filter((c) => c.waitingForFood && c.seat.table.x === x && c.seat.table.y === y)
-        .sort((a, b) => b.waited - a.waited)[0];
-      if (diner) diner.serve(this.kitchen.takeTableBurger(x, y)!);
-    }
-
     for (const c of this.customers) if (c.state === 'gone') this.collision.remove(c.walker);
     this.customers = this.customers.filter((c) => c.state !== 'gone');
   }
@@ -331,24 +359,20 @@ export class WorldScene implements Scene {
     ctx.drawImage(this.map.image, ox, oy);
     this.doors.draw(ctx, ox, oy);
 
-    for (const stove of this.kitchen.stoves.values()) this.drawStoveStatus(ctx, stove);
+    for (const st of this.kitchen.stations.values()) this.drawStationStatus(ctx, st);
+    // A plate in progress shows on its counter.
     for (const c of this.kitchen.counters.values()) {
-      if (c.stack.length) drawMiniBurger(ctx, c.stack, ox + c.x * TILE + 8, oy + c.y * TILE + 7, 8, c.burnt);
+      if (c.dish && c.placed) drawDish(ctx, c.dish, ox + c.x * TILE + 8, oy + c.y * TILE + 5, c.burnt);
     }
-    for (const [k, burger] of this.kitchen.tables) {
-      const [x, y] = k.split(',').map(Number);
-      drawMiniBurger(ctx, BURGER, ox + x * TILE + 8, oy + y * TILE + 8, 8, burger.burnt);
-    }
-    // Burgers being eaten sit on the diner's table.
+    // Food being eaten sits on the diner's table (with a bite flicker).
     for (const c of this.customers) {
-      if (c.state === 'eating' && c.burger) {
-        const bite = Math.floor(this.time * 3) % 2; // chomp chomp
-        drawMiniBurger(ctx, BURGER, ox + c.seat.table.x * TILE + 8, oy + c.seat.table.y * TILE + 8, 8 - bite * 2, c.burger.burnt);
+      if (c.state === 'eating' && c.plate && Math.floor(this.time * 3) % 3) {
+        drawDish(ctx, c.plate.dish, ox + c.seat.table.x * TILE + 8, oy + c.seat.table.y * TILE + 6, c.plate.burnt);
       }
     }
 
-    // Fire alarm on the kitchen wall, above the first stove.
-    const first = this.kitchen.stoves.values().next().value;
+    // Fire alarm on the kitchen wall, by the first stove.
+    const first = [...this.kitchen.stations.values()].find((s) => s.kind === 'estufa');
     // On the wall beside the stove's extractor hood (works for both sides of the street).
     if (first) drawAlarm(ctx, ox + (first.x + 1) * TILE + 3, oy + (first.y - 1) * TILE + 4, this.kitchen.burning, this.time);
 
@@ -392,7 +416,7 @@ export class WorldScene implements Scene {
     ctx.drawImage(this.chef.sprite, cx, cy);
     if (this.kitchen.holding) {
       const bob = Math.round(Math.sin(this.time * 6));
-      drawMiniBurger(ctx, BURGER, cx + 8, cy + bob, 10, this.kitchen.holding.burnt);
+      drawDish(ctx, this.kitchen.holding.dish, cx + 8, cy - 3 + bob, this.kitchen.holding.burnt);
     }
   }
 
@@ -414,23 +438,29 @@ export class WorldScene implements Scene {
     const headX = x + 8;
     if (c.moodTimer > 0) {
       if (c.mood === 'happy') drawHeartBubble(ctx, headX, y);
-      else drawGrumpyBubble(ctx, headX, y);
+      else drawStormBubble(ctx, headX, y);
+    } else if (c.deciding) {
+      drawMenuBubble(ctx, headX, y);
     } else if (c.waitingForFood) {
-      drawOrderBubble(ctx, headX, y, c.waited >= IMPATIENT_AT, this.time);
+      const impatient = c.waited >= IMPATIENT_AT;
+      drawOrderBubble(ctx, headX, y, impatient, this.time, c.order);
+      if (impatient && Math.floor(this.time * 2) % 2 === 0) drawSweat(ctx, x + 12, y + 1);
+    } else if (c.state === 'eating') {
+      drawYumBubble(ctx, headX, y);
     }
   }
 
-  /** Mini pans with flames on the stove tile while cooking. */
-  private drawStoveStatus(ctx: CanvasRenderingContext2D, stove: Stove) {
-    const px = this.offsetX + stove.x * TILE;
-    const py = this.offsetY + stove.y * TILE;
-    stove.burners.forEach((b, i) => {
-      if (!b.pan) return;
+  /** Little pans / food dots on a station's tile while it's cooking. */
+  private drawStationStatus(ctx: CanvasRenderingContext2D, st: Station) {
+    const px = this.offsetX + st.x * TILE;
+    const py = this.offsetY + st.y * TILE;
+    st.slots.forEach((s, i) => {
+      if (!s.pan && !s.item) return;
       const x = px + 2 + i * 4;
-      const y = py + 3;
-      if (Math.sin(this.time * 20 + i * 2) > -0.3) rect(ctx, x, y + 4, 4, 1, C.flameA);
-      rect(ctx, x, y, 4, 4, C.panRim);
-      rect(ctx, x + 1, y + 1, 2, 2, b.patty ? cookColor(b.patty.cook[b.patty.down === 0 ? 1 : 0]) : C.pan);
+      const y = py + 2;
+      if (st.kind === 'estufa' && Math.sin(this.time * 20 + i * 2) > -0.3) rect(ctx, x, y + 4, 4, 1, C.flameA);
+      if (st.kind === 'estufa') rect(ctx, x, y, 4, 4, C.panRim);
+      if (s.item) rect(ctx, x + 1, y + 1, 2, 2, itemBurnt(s.item) ? '#2b1d17' : '#e0b070');
     });
   }
 

@@ -35,7 +35,7 @@ voidTile.getContext('2d')!.fillRect(0, 0, TILE, TILE);
 // Map legend: one character per tile in the map files.
 // Dining hall: W wall, w window, K door, . floor, T table, [ ] chairs (left/right of a table), P plant, E mat
 // Partition:   { | / ( top, wall, doorway, wall end with the kitchen on the left; } ! ? ) on the right
-// Kitchen:     X wall, , floor, F fridge, G grill, C counter
+// Kitchen:     X wall, , floor, F fridge, G stove (estufa), M comal, R fryer (freidora), C counter
 export const TILES: Record<string, TileDef> = {
   '#': { sprite: voidTile, solid: true },
   '.': { sprite: floor, solid: false },
@@ -75,4 +75,6 @@ export const TILES: Record<string, TileDef> = {
   F: { under: kFloor, sprite: s('fridge', art.FRIDGE), solid: true },
   G: { under: kFloor, sprite: s('grill', art.GRILL), solid: true, duct: true },
   C: { under: kFloor, sprite: s('counter', art.COUNTER), solid: true },
+  M: { under: kFloor, sprite: s('comal', art.COMAL), solid: true },
+  R: { under: kFloor, sprite: s('freidora', art.FREIDORA), solid: true },
 };

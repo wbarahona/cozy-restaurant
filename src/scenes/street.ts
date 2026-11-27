@@ -1,9 +1,10 @@
+import { lps } from '../ui/format';
 import type { Scene } from '../engine/scene';
 import { VIEW_W, VIEW_H } from '../engine/screen';
 import { gp, setText, type UI } from '../ui/ui';
-import { pattyBurnt, type Kitchen } from '../kitchen/model';
+import { itemBurnt, type Kitchen } from '../kitchen/model';
 import type { Wallet } from '../kitchen/economy';
-import { C, drawArrow, drawCoin, rect, Smoke } from '../kitchen/draw';
+import { C, drawArrow, rect, Smoke } from '../kitchen/draw';
 import { TapOrDrag } from '../kitchen/drag';
 import { COLUMNS, STREET_NAME, type BlockKind, type Lot } from '../street/layout';
 import { sideOf, type Offer, type Side, type Street } from '../street/model';
@@ -13,7 +14,8 @@ import { applyWash, glow, lightAt, windowLightAt } from '../game/lighting';
 import type { Clock } from '../game/clock';
 import type { Game } from '../sim/game';
 import { rating } from '../sim/business';
-import { chefIcon, chomprLogo, ratingStars, starIcons } from '../ui/icons';
+import { chefIcon, chomprLogo, dishIcon, ratingStars, starIcons } from '../ui/icons';
+import { DISHES, SIGNATURES } from '../kitchen/menu';
 import { resetGame } from '../game/save';
 import { facesStreetDown } from '../street/layout';
 
@@ -28,7 +30,7 @@ const ROAD_Y = TOP + LOT * 2;
 /** Road measurements, shared with the street life (cars, pedestrians). */
 export const STREET_GEO: RoadGeo = { roadY: ROAD_Y, roadH: ROAD_H, width: WORLD_W };
 
-const KIND_NAME: Record<BlockKind, string> = { kitchen: 'Kitchen', messhall: 'Dining hall' };
+const KIND_NAME: Record<BlockKind, string> = { kitchen: 'Cocina', messhall: 'Comedor' };
 
 /** Bird's-eye view of the street. Drag to scroll, tap lots to buy, tap your place to go in. */
 export class StreetScene implements Scene {
@@ -88,16 +90,16 @@ export class StreetScene implements Scene {
   }
 
   get hud() {
-    return { label: 'Inside', action: this.close };
+    return { label: 'Adentro', action: this.close };
   }
 
   enter() {
-    this.ui.text('hint hint-center', 'Tap an empty lot to buy · tap your place to go in', undefined, 279);
-    this.ui.button('Staff', 'btn-staff', () => this.openStaff());
-    this.ui.button('My stats', 'btn-mystats', () => this.openMyStats());
+    this.ui.text('hint hint-center', 'Toque un lote para comprar · su local para entrar', undefined, 279);
+    this.ui.button('Personal', 'btn-staff', () => this.openStaff());
+    this.ui.button('Mis números', 'btn-mystats', () => this.openMyStats());
     if (import.meta.env.DEV) {
       // Test money, only when running `npm run dev`.
-      this.ui.button('+$1000', 'btn-dev-money', () => {
+      this.ui.button('+L 1000', 'btn-dev-money', () => {
         this.purse.money += 1000;
         this.ui.hud.bumpMoney();
         this.refreshPanel();
@@ -136,7 +138,7 @@ export class StreetScene implements Scene {
       const centre = halls.reduce((sum, l) => sum + this.lotX(l) + LOT / 2, 0) / halls.length;
       const top = Math.min(...halls.map((l) => ROW_Y[l.row]));
       const north = halls[0].row < 2;
-      const el = this.ui.text('lot-label', owner.player ? 'Your place' : owner.name);
+      const el = this.ui.text('lot-label', owner.player ? this.game.restaurantName : owner.name);
       el.style.top = gp(top + (north ? 14 : 22));
       this.labels.push({ el, worldX: centre });
     }
@@ -187,33 +189,51 @@ export class StreetScene implements Scene {
       }
       p.append(box);
     };
-    title(`Today · day ${this.clock.day}`);
+    title(`Hoy · día ${this.clock.day}`);
     rows([
-      ['Customers', `${today.served}`],
-      ['Earned', `$${today.earned}`],
-      ['Tips', `$${today.tips}`],
-      ['Chompr rating', today.reviews ? today.rating.toFixed(1) + ' ★' : '–'],
-      ['Burnt · grumpy', `${today.burnt} · ${today.grumpy}`],
-      ['Wages due tonight', `$${this.game.wages}`],
+      ['Clientes', `${today.served}`],
+      ['Ganado', `${lps(today.earned)}`],
+      ['Propinas', `${lps(today.tips)}`],
+      ['Calificación chompr', today.reviews ? today.rating.toFixed(1) + ' ★' : '–'],
+      ['Quemados · enojados', `${today.burnt} · ${today.grumpy}`],
+      ['Sueldos de hoy', `${lps(this.game.wages)}`],
     ]);
-    title(`All time · ${all.days} day${all.days === 1 ? '' : 's'} closed`);
+    title(`En total · ${all.days} día${all.days === 1 ? '' : 's'} cerrado${all.days === 1 ? '' : 's'}`);
     rows([
-      ['Customers', `${all.served + today.served}`],
-      ['Earned', `$${all.earned + today.earned}`],
-      ['Wages paid', `$${all.wages}`],
-      ['Best day profit', `$${all.bestDay}`],
-      ['Chompr rating', all.reviews + today.reviews ? ((all.reviewStars + today.reviewStars) / (all.reviews + today.reviews)).toFixed(1) + ' ★' : '–'],
-      ['Chefs · lots', `${this.game.chefs.length} · ${this.street.lots.filter((l) => l.owner?.player).length}`],
+      ['Clientes', `${all.served + today.served}`],
+      ['Ganado', `${lps(all.earned + today.earned)}`],
+      ['Sueldos pagados', `${lps(all.wages)}`],
+      ['Mejor día (ganancia)', `${lps(all.bestDay)}`],
+      ['Calificación chompr', all.reviews + today.reviews ? ((all.reviewStars + today.reviewStars) / (all.reviews + today.reviews)).toFixed(1) + ' ★' : '–'],
+      ['Cocineros · lotes', `${this.game.chefs.length} · ${this.street.lots.filter((l) => l.owner?.player).length}`],
     ]);
     const actions = document.createElement('div');
     actions.className = 'buy-row';
     p.append(actions);
-    this.ui.button('Close', 'btn-cancel', () => this.closeOffer(), actions);
+    // Name your glorieta.
+    const nameRow = document.createElement('div');
+    nameRow.className = 'buy-row';
+    const nameInput = document.createElement('input');
+    nameInput.className = 'offer-input name-input';
+    nameInput.maxLength = 22;
+    nameInput.value = this.game.restaurantName;
+    nameInput.placeholder = 'Nombre de su glorieta';
+    nameInput.addEventListener('pointerdown', (e) => e.stopPropagation());
+    nameRow.append(nameInput);
+    this.ui.button('Guardar', 'btn-buy', () => {
+      const name = nameInput.value.trim();
+      if (!name) return;
+      this.game.restaurantName = name;
+      this.buildLabels();
+      this.ui.toast(`¡Bienvenidos a ${name}!`);
+    }, nameRow);
+    p.insertBefore(nameRow, actions);
+    this.ui.button('Cerrar', 'btn-cancel', () => this.closeOffer(), actions);
     // Reset needs a second tap, so it can't happen by accident.
-    const reset = this.ui.button('Reset game', 'btn-chip btn-fire', () => {
+    const reset = this.ui.button('Empezar de cero', 'btn-chip btn-fire', () => {
       if (reset.dataset.armed) return resetGame();
       reset.dataset.armed = '1';
-      reset.textContent = 'Tap again to erase everything';
+      reset.textContent = 'Toque otra vez para borrar todo';
     }, actions);
   }
 
@@ -250,17 +270,27 @@ export class StreetScene implements Scene {
       c.append(chefIcon(), starIcons(tier));
       crew.append(c);
     }
+    // Their signature dish: the reason to buy them out.
+    const sig = SIGNATURES.find((d) => DISHES[d].signatureOf === id);
+    if (sig) {
+      const row = add('rival-signature', '');
+      const text = document.createElement('span');
+      text.innerHTML = '<b>Plato estrella:</b> ';
+      text.append(DISHES[sig].name);
+      row.append(dishIcon(sig), text);
+      add('buy-sub', 'Si compra este negocio, podrá venderlo usted.');
+    }
     const table = add('rival-stats', '');
     for (const [k, theirs, yours] of [
-      ['Customers today', `${r.sim.today.customers}`, `${this.game.branchSims.north.today.customers + this.game.branchSims.south.today.customers}`],
-      ['Earned today', `$${r.sim.today.earned}`, `$${this.game.yourToday}`],
+      ['Clientes hoy', `${r.sim.today.customers}`, `${this.game.branchSims.north.today.customers + this.game.branchSims.south.today.customers}`],
+      ['Ganado hoy', `${lps(r.sim.today.earned)}`, `${lps(this.game.yourToday)}`],
     ]) {
       const row = document.createElement('div');
       row.className = 'summary-row';
       row.innerHTML = '<span></span><b></b><i></i>';
       row.children[0].textContent = k;
       row.children[1].textContent = theirs;
-      row.children[2].textContent = `you ${yours}`;
+      row.children[2].textContent = `usted ${yours}`;
       table.append(row);
     }
     if (message) add('rival-msg', message);
@@ -275,29 +305,29 @@ export class StreetScene implements Scene {
       input.inputMode = 'numeric';
       input.min = '0';
       input.step = '50';
-      input.placeholder = 'Your offer $';
+      input.placeholder = 'Su oferta L';
       input.addEventListener('pointerdown', (e) => e.stopPropagation());
       actions.append(input);
-      this.ui.button('Offer', 'btn-buy', () => this.makeOffer(id, Number(input.value) || 0), actions);
+      this.ui.button('Ofrecer', 'btn-buy', () => this.makeOffer(id, Number(input.value) || 0), actions);
     } else {
-      add('buy-sub', 'Grow your place next to theirs to make an offer');
+      add('buy-sub', 'Crezca hasta pegarse a ellos para hacer una oferta');
     }
-    this.ui.button('Close', 'btn-cancel', () => this.closeOffer(), actions);
+    this.ui.button('Cerrar', 'btn-cancel', () => this.closeOffer(), actions);
   }
 
   private makeOffer(id: string, amount: number) {
     const r = this.game.rival(id);
     if (!r) return;
-    if (amount > this.purse.money) return this.openRival(id, `You only have $${this.purse.money}`);
+    if (amount > this.purse.money) return this.openRival(id, `Solo tiene ${lps(this.purse.money)}`);
     const reply = this.game.consider(r, amount, this.clock.day);
     if (reply.answer === 'yes') return this.completeBuyout(id, amount);
-    if (reply.answer === 'sulking') return this.openRival(id, "They won't talk to you until tomorrow.");
-    if (reply.answer === 'no') return this.openRival(id, 'Insulted! They refuse to talk until tomorrow.');
+    if (reply.answer === 'sulking') return this.openRival(id, 'No le van a hablar hasta mañana.');
+    if (reply.answer === 'no') return this.openRival(id, '¡Se ofendieron! No hablan hasta mañana.');
     // Counter-offer: accept it or walk away.
-    this.openRival(id, `"Not enough. We'd sell for $${reply.amount}."`);
+    this.openRival(id, `"No le alcanza. Lo vendemos en ${lps(reply.amount ?? 0)}."`);
     const row = this.panel?.querySelector('.buy-row');
     if (row && reply.amount) {
-      const b = this.ui.button(`Accept $${reply.amount}`, 'btn-buy', () => this.completeBuyout(id, reply.amount!), row as HTMLElement);
+      const b = this.ui.button(`Aceptar ${lps(reply.amount)}`, 'btn-buy', () => this.completeBuyout(id, reply.amount!), row as HTMLElement);
       b.disabled = this.purse.money < reply.amount;
       row.prepend(b);
     }
@@ -311,7 +341,7 @@ export class StreetScene implements Scene {
     this.buildLabels();
     this.updateDoors();
     this.ui.hud.bumpMoney();
-    this.ui.toast('Deal! Their place is yours now');
+    this.ui.toast('¡Trato hecho! Ese negocio ya es suyo');
   }
 
   private closeOffer() {
@@ -331,18 +361,18 @@ export class StreetScene implements Scene {
     this.panel = panel;
     const title = document.createElement('div');
     title.className = 'buy-title';
-    title.textContent = offer.kind === 'pair' ? `New branch · $${offer.price}` : `Empty lot · $${offer.price}`;
+    title.textContent = offer.kind === 'pair' ? `Nueva sucursal · ${lps(offer.price)}` : `Lote vacío · ${lps(offer.price)}`;
     const sub = document.createElement('div');
     sub.className = 'buy-sub';
     const short = offer.price - this.purse.money;
     sub.textContent =
       short > 0
-        ? `You need $${short} more`
+        ? `Le faltan ${lps(short)}`
         : offer.kind === 'pair'
-          ? 'Kitchen behind, dining hall on the street'
+          ? 'Cocina atrás, comedor a la calle'
           : offer.options.length > 1
-            ? 'What should it be?'
-            : `Only a ${KIND_NAME[offer.options[0]].toLowerCase()} fits here`;
+            ? '¿Qué quiere construir?'
+            : `Aquí solo cabe ${KIND_NAME[offer.options[0]].toLowerCase()}`;
     panel.append(title, sub);
 
     const row = document.createElement('div');
@@ -350,11 +380,11 @@ export class StreetScene implements Scene {
     panel.append(row);
     const choices: (BlockKind | undefined)[] = offer.kind === 'pair' ? [undefined] : offer.options;
     for (const kind of choices) {
-      const label = kind ? KIND_NAME[kind] : 'Buy both';
+      const label = kind ? KIND_NAME[kind] : 'Comprar los dos';
       const b = this.ui.button(label, 'btn-buy', () => this.purchase(kind), row);
       b.disabled = short > 0;
     }
-    this.ui.button('Cancel', 'btn-cancel', () => this.closeOffer(), row);
+    this.ui.button('Cancelar', 'btn-cancel', () => this.closeOffer(), row);
   }
 
   private purchase(kind?: BlockKind) {
@@ -367,7 +397,7 @@ export class StreetScene implements Scene {
     this.buildLabels();
     this.updateDoors();
     this.ui.hud.bumpMoney();
-    this.ui.toast('Bought! Your restaurant grows');
+    this.ui.toast('¡Comprado! Su negocio crece');
   }
 
   // ---------- Geometry ----------
@@ -429,8 +459,8 @@ export class StreetScene implements Scene {
 
     // Rivals are always busy; your chimneys smoke only while you cook.
     const heat = (side: Side) => {
-      const pans = [...(this.kitchenOf(side)?.stoves.values() ?? [])].flatMap((s) => s.burners).filter((b) => b.patty);
-      return { cooking: pans.length, burning: pans.some((b) => pattyBurnt(b.patty!)) };
+      const pans = [...(this.kitchenOf(side)?.stations.values() ?? [])].flatMap((s) => s.slots).filter((b) => b.item);
+      return { cooking: pans.length, burning: pans.some((b) => itemBurnt(b.item!)) };
     };
     const sides = { north: heat('north'), south: heat('south') };
     for (const lot of this.street.lots) {

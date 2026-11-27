@@ -77,6 +77,17 @@ export class UI {
     this.layer.append(d);
   }
 
+  /** A customer's speech: a small white pill that rises and fades. */
+  speech(text: string, x: number, y: number) {
+    const d = document.createElement('div');
+    d.className = 'ui-speech';
+    d.textContent = text;
+    d.style.left = gp(x);
+    d.style.top = gp(y);
+    d.addEventListener('animationend', () => d.remove());
+    this.layer.append(d);
+  }
+
   /** Restart a short CSS "bump" animation on an element. */
   bump(el: HTMLElement) {
     el.classList.remove('bump');
