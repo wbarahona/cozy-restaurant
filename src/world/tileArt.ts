@@ -1,0 +1,239 @@
+// 16x16 tile art. One character = one pixel, '.' = transparent.
+// Edit freely — rows must stay exactly 16 characters wide.
+
+export const TILE_PALETTE = {
+  o: '#3b2a20', // outline
+  a: '#c98e5a', // floor wood
+  b: '#a86f42', // floor plank lines
+  c: '#dba46f', // floor highlight
+  p: '#f3e3c3', // wallpaper
+  q: '#e8d3ab', // wallpaper stripe
+  d: '#6e4528', // dark wood
+  e: '#9a6a40', // wood
+  f: '#b9844f', // door wood
+  g: '#9fd3e6', // glass
+  h: '#e3f5fa', // glass shine
+  m: '#a8693a', // table top
+  l: '#c4854f', // table highlight
+  n: '#7f4b2a', // table front
+  r: '#c8553d', // cushion / rug
+  s: '#e07a5f', // cushion / rug light
+  L: '#5a9e4b', // leaf
+  D: '#3f7a3a', // leaf dark
+  H: '#8cc56d', // leaf light
+  k: '#c2703d', // pot
+  j: '#9c5530', // pot shade
+  x: '#f4efe6', // kitchen floor light
+  y: '#cfd8d3', // kitchen floor dark
+  u: '#f7f4ee', // kitchen wall tile
+  z: '#d9d4ca', // kitchen wall grout
+  i: '#e8eef0', // fridge
+  v: '#b8c4c9', // fridge shade
+  S: '#c9d1d4', // steel top
+  M: '#8d969b', // metal
+  N: '#4a4f54', // grill dark
+  B: '#2c2f33', // grill grate
+} as const;
+
+export const FLOOR = [
+  'cccccccccccbcccc',
+  'aaaaaaaaaaabaaaa',
+  'aaaaaaaaaaabaaaa',
+  'bbbbbbbbbbbbbbbb',
+  'ccccbccccccccccc',
+  'aaaabaaaaaaaaaaa',
+  'aaaabaaaaaaaaaaa',
+  'bbbbbbbbbbbbbbbb',
+  'ccccccccbccccccc',
+  'aaaaaaaabaaaaaaa',
+  'aaaaaaaabaaaaaaa',
+  'bbbbbbbbbbbbbbbb',
+  'cbcccccccccccccc',
+  'abaaaaaaaaaaaaaa',
+  'abaaaaaaaaaaaaaa',
+  'bbbbbbbbbbbbbbbb',
+];
+
+export const WALL = Array.from({ length: 16 }, () => 'ppqpppppppqppppp');
+
+export const WINDOW = [
+  '................',
+  '................',
+  '..dddddddddddd..',
+  '..dhhgggdggggd..',
+  '..dhggggdggggd..',
+  '..dgggggdggggd..',
+  '..dddddddddddd..',
+  '..dgggggdhgggd..',
+  '..dgggggdggggd..',
+  '..dgggggdggggd..',
+  '..dddddddddddd..',
+  '.eeeeeeeeeeeeee.',
+  '................',
+  '................',
+  '................',
+  '................',
+];
+
+export const DOOR = [
+  '.dddddddddddddd.',
+  '.dffffffffffffd.',
+  '.dffffffffffffd.',
+  '.dffffooooffffd.',
+  '.dfffoghhgofffd.',
+  '.dfffogghgofffd.',
+  '.dfffoggggofffd.',
+  '.dffffooooffffd.',
+  '.dffffffffffffd.',
+  '.deeeeeeeeeeeed.',
+  '.dffffffffffffd.',
+  '.dffffffffffffd.',
+  '.dffffffffffffd.',
+  '.dffffffffffffd.',
+  '.dffffffffffffd.',
+  '.dffffffffffffd.',
+];
+
+export const TABLE = [
+  '................',
+  '................',
+  '.oooooooooooooo.',
+  'ollllllllllllllo',
+  'ommmmmmmmmmmmmmo',
+  'ommmmmmmmmmmmmmo',
+  'ommmmmmmmmmmmmmo',
+  'ommmmmmmmmmmmmmo',
+  'ommmmmmmmmmmmmmo',
+  'ommmmmmmmmmmmmmo',
+  'onnnnnnnnnnnnnno',
+  'oooooooooooooooo',
+  '.on..........no.',
+  '.on..........no.',
+  '.oo..........oo.',
+  '................',
+];
+
+export const CHAIR = [
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '....oooooooo....',
+  '...osssssssso...',
+  '...orrrrrrrro...',
+  '...orrrrrrrro...',
+  '...onnnnnnnno...',
+  '...oooooooooo...',
+  '....on....no....',
+  '....on....no....',
+  '....oo....oo....',
+  '................',
+  '................',
+];
+
+export const PLANT = [
+  '......oooo......',
+  '....ooHHLLoo....',
+  '...oHHLLLDLLo...',
+  '..oHLLLDLLLLLo..',
+  '.oHLLDLLLLDLLLo.',
+  '.oLLDLLLHLLDLLo.',
+  '.oLDLLLDLLLLDLo.',
+  '..oLLDLLLDLLLo..',
+  '...ooDLLLDLoo...',
+  '...oooooooooo...',
+  '...okkkkkkkko...',
+  '....okkkkkko....',
+  '....okkkkkko....',
+  '....ojjjjjjo....',
+  '.....oooooo.....',
+  '................',
+];
+
+export const MAT = [
+  '................',
+  '................',
+  'oooooooooooooooo',
+  'rrrrrrrrrrrrrrrr',
+  'rsrsrsrsrsrsrsrs',
+  'rrrrrrrrrrrrrrrr',
+  'rrrrrrrrrrrrrrrr',
+  'rrrrrrrrrrrrrrrr',
+  'rrrrrrrrrrrrrrrr',
+  'rrrrrrrrrrrrrrrr',
+  'rrrrrrrrrrrrrrrr',
+  'rsrsrsrsrsrsrsrs',
+  'rrrrrrrrrrrrrrrr',
+  'oooooooooooooooo',
+  '................',
+  '................',
+];
+
+// ---------- Kitchen ----------
+
+export const KITCHEN_FLOOR = [
+  ...Array.from({ length: 8 }, () => 'xxxxxxxxyyyyyyyy'),
+  ...Array.from({ length: 8 }, () => 'yyyyyyyyxxxxxxxx'),
+];
+
+const brickA = ['zzzzzzzzzzzzzzzz', 'zuuuuuuuzuuuuuuu', 'zuuuuuuuzuuuuuuu', 'zuuuuuuuzuuuuuuu'];
+const brickB = ['zzzzzzzzzzzzzzzz', 'uuuuzuuuuuuuzuuu', 'uuuuzuuuuuuuzuuu', 'uuuuzuuuuuuuzuuu'];
+export const KITCHEN_WALL = [...brickA, ...brickB, ...brickA, ...brickB];
+
+export const FRIDGE = [
+  '.oooooooooooooo.',
+  'oiiiiiiiiiiiiivo',
+  'oiiiiiiiiiiiiivo',
+  'oiiiiiiiiiiioivo',
+  'oiiiiiiiiiiioivo',
+  'oiiiiiiiiiiiiivo',
+  'ovvvvvvvvvvvvvvo',
+  'oiiiiiiiiiiiiivo',
+  'oiiiiiiiiiiioivo',
+  'oiiiiiiiiiiioivo',
+  'oiiiiiiiiiiioivo',
+  'oiiiiiiiiiiiiivo',
+  'oiiiiiiiiiiiiivo',
+  'ovvvvvvvvvvvvvvo',
+  'oooooooooooooooo',
+  '.o............o.',
+];
+
+export const GRILL = [
+  '................',
+  'oooooooooooooooo',
+  'oNNNNNNNNNNNNNNo',
+  'oNBNBNBNBNBNBNNo',
+  'oNBNBNBNBNBNBNNo',
+  'oNBNBNBNBNBNBNNo',
+  'oNBNBNBNBNBNBNNo',
+  'oNNNNNNNNNNNNNNo',
+  'oooooooooooooooo',
+  'oMMMMMMMMMMMMMMo',
+  'oMMNMMMMMMMMNMMo',
+  'oMMMMMMMMMMMMMMo',
+  'oMMMMMMMMMMMMMMo',
+  'oMMMMMMMMMMMMMMo',
+  'oooooooooooooooo',
+  '................',
+];
+
+export const COUNTER = [
+  '................',
+  'oooooooooooooooo',
+  'oSSSSSSSSSSSSSSo',
+  'oSSSSSSSSSSSSSSo',
+  'oSSSSSSSSSSSSSSo',
+  'oSSSSSSSSSSSSSSo',
+  'oSSSSSSSSSSSSSSo',
+  'oMMMMMMMMMMMMMMo',
+  'oooooooooooooooo',
+  'offffffffffffffo',
+  'offffffooffffffo',
+  'offffffffffffffo',
+  'offffffffffffffo',
+  'oeeeeeeeeeeeeeeo',
+  'oooooooooooooooo',
+  '................',
+];
