@@ -25,6 +25,8 @@ export class StreetScene implements Scene {
   private readonly street: Street;
   private readonly ui: UI;
   private readonly close: () => void;
+  /** Rebuild the restaurant interior after a purchase. */
+  private readonly onPurchase: () => void;
   private readonly smoke = new Smoke();
   private readonly press = new TapOrDrag<{ x: number; scroll: number }>();
   private dragFrom: { x: number; scroll: number } | null = null;
@@ -36,11 +38,12 @@ export class StreetScene implements Scene {
   private offer: Offer | null = null;
   private panel: HTMLDivElement | null = null;
 
-  constructor(kitchen: Kitchen, street: Street, ui: UI, close: () => void) {
+  constructor(kitchen: Kitchen, street: Street, ui: UI, close: () => void, onPurchase: () => void) {
     this.kitchen = kitchen;
     this.street = street;
     this.ui = ui;
     this.close = close;
+    this.onPurchase = onPurchase;
     // Start centered on the player's restaurant.
     const mine = street.lots.find((l) => l.owner?.player)!;
     this.scroll = this.clampScroll(MARGIN_X + mine.col * LOT + LOT / 2 - VIEW_W / 2);
@@ -156,6 +159,7 @@ export class StreetScene implements Scene {
     if (!offer || this.kitchen.money < offer.price) return;
     this.kitchen.money -= offer.price;
     this.street.buy(offer, kind);
+    this.onPurchase();
     this.closeOffer();
     this.buildLabels();
     this.ui.bump(this.wallet);

@@ -69,13 +69,19 @@ export class Kitchen {
   /** The restaurant's money. */
   money = 0;
 
-  constructor(map: { positionsOf(ch: string): Positioned[] }) {
+  constructor(map?: { positionsOf(ch: string): Positioned[] }) {
+    if (map) this.sync(map);
+  }
+
+  /** Add stations for new stoves/counters on the map, keeping existing ones as they are. */
+  sync(map: { positionsOf(ch: string): Positioned[] }) {
     for (const { x, y } of map.positionsOf('G')) {
+      if (this.stoves.has(key(x, y))) continue;
       const burners = Array.from({ length: BURNERS_PER_STOVE }, () => ({ pan: false, patty: null }));
       this.stoves.set(key(x, y), { x, y, burners });
     }
     for (const { x, y } of map.positionsOf('C')) {
-      this.counters.set(key(x, y), { x, y, stack: [], burnt: false });
+      if (!this.counters.has(key(x, y))) this.counters.set(key(x, y), { x, y, stack: [], burnt: false });
     }
   }
 

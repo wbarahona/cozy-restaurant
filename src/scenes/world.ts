@@ -3,8 +3,11 @@ import { VIEW_W, VIEW_H } from '../engine/screen';
 import { makeChefFrames } from '../entities/chefSprites';
 import { Walker } from '../entities/walker';
 import { Collision } from '../world/collision';
+import { TapOrDrag } from '../kitchen/drag';
 import { Doors } from '../world/doors';
-import type { TileMap } from '../world/tilemap';
+import { TileMap } from '../world/tilemap';
+import { buildInterior, ownedSpan, BLOCK_W } from '../world/interior';
+import type { Street } from '../street/model';
 import { TILE } from '../world/tiles';
 import type { Pt } from '../world/pathfind';
 import { setText, type UI } from '../ui/ui';
@@ -35,49 +38,84 @@ const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(ma
 
 /** The restaurant: tap to walk, tap stations to use them. */
 export class WorldScene implements Scene {
-  private readonly map: TileMap;
+  private map!: TileMap;
+  private readonly street: Street;
   private readonly kitchen: Kitchen;
   private readonly ui: UI;
   private readonly actions: WorldActions;
   private readonly collision: Collision;
-  private readonly doors: Doors;
+  private doors!: Doors;
   private readonly chef: Walker;
   private readonly smoke = new Smoke();
-  private readonly offsetX: number;
-  private readonly offsetY: number;
+  private offsetX = 0;
+  private offsetY = 0;
+  /** Camera left edge in map pixels; follows the chef. */
+  private camX = 0;
   private time = 0;
-  private pressed = false;
-  private readonly seats: Seat[];
-  private readonly door: Pt;
+  private readonly press = new TapOrDrag<{ x: number; camX: number }>();
+  private dragFrom: { x: number; camX: number } | null = null;
+  /** True after the player drags the view; a tap hands the camera back to the chef. */
+  private manualCam = false;
+  private seats: Seat[] = [];
+  /** Middle tile of each entrance mat (one per street-side dining hall). */
+  private entrances: Pt[] = [];
   private customers: Customer[] = [];
   private nextArrival = 2;
   /** True while this scene is on screen (it also runs in the background). */
   private visible = false;
   private wallet: HTMLDivElement | null = null;
 
-  constructor(map: TileMap, kitchen: Kitchen, ui: UI, actions: WorldActions) {
-    this.map = map;
+  constructor(street: Street, kitchen: Kitchen, ui: UI, actions: WorldActions) {
+    this.street = street;
     this.kitchen = kitchen;
     this.ui = ui;
     this.actions = actions;
-    this.collision = new Collision(map);
-    this.doors = new Doors(map);
-    this.chef = new Walker(3, 10, makeChefFrames(), this.collision);
+    this.rebuild();
+    this.collision = new Collision(this.map);
+    const startCol = this.firstKitchenCol;
+    this.chef = new Walker(startCol * BLOCK_W + 3, 10, makeChefFrames(), this.collision);
     this.collision.add(this.chef);
     this.chef.onArrive = (faced) => faced && this.interact(faced);
+    this.camX = this.cameraGoal();
+  }
+
+  private get firstKitchenCol() {
+    return this.street.lots.find((l) => l.owner?.player && l.kind === 'kitchen' && l.row === 0)!.col;
+  }
+
+  /** (Re)build the inside from the lots you own. Called again after buying lots. */
+  rebuild() {
+    this.map = new TileMap(buildInterior(this.street.lots, this.firstKitchenCol));
+    // Tile x positions never shift when lots are added, so people and stations stay put.
+    this.collision?.setMap(this.map);
+    this.doors = new Doors(this.map);
+    this.kitchen.sync(this.map);
 
     // Chairs face their table: '[' sits left of a table, ']' right of it.
     this.seats = [
-      ...map.positionsOf('[').map(({ x, y }): Seat => ({ x, y, face: 'right', table: { x: x + 1, y } })),
-      ...map.positionsOf(']').map(({ x, y }): Seat => ({ x, y, face: 'left', table: { x: x - 1, y } })),
+      ...this.map.positionsOf('[').map(({ x, y }): Seat => ({ x, y, face: 'right', table: { x: x + 1, y } })),
+      ...this.map.positionsOf(']').map(({ x, y }): Seat => ({ x, y, face: 'left', table: { x: x - 1, y } })),
     ];
-    // Customers come and go through the middle of the entrance mat.
-    const mat = map.positionsOf('E');
-    this.door = mat[Math.floor(mat.length / 2)];
+    // Customers use the middle tile of each entrance mat.
+    this.entrances = this.map
+      .positionsOf('E')
+      .filter(({ x, y }) => this.map.charAt(x - 1, y) === 'E' && this.map.charAt(x + 1, y) === 'E');
+    this.offsetY = Math.floor((VIEW_H - this.map.image.height) / 2);
+  }
 
-    // No camera yet: just center the restaurant on screen.
-    this.offsetX = Math.floor((VIEW_W - map.image.width) / 2);
-    this.offsetY = Math.floor((VIEW_H - map.image.height) / 2);
+  /** Where the camera wants to be: on the chef, kept inside your building. */
+  private cameraGoal(): number {
+    const chefX = (this.chef.drawX + 0.5) * TILE;
+    return this.clampCam(chefX - VIEW_W / 2);
+  }
+
+  /** Keep the view inside your building (centred if it fits on screen). */
+  private clampCam(x: number): number {
+    const span = ownedSpan(this.street.lots);
+    const left = span.from * TILE;
+    const width = (span.to - span.from) * TILE;
+    if (width <= VIEW_W) return left - (VIEW_W - width) / 2;
+    return clamp(x, left, left + width - VIEW_W);
   }
 
   enter() {
@@ -141,21 +179,33 @@ export class WorldScene implements Scene {
     this.chef.goTo(tx, ty);
   }
 
+  // Tap: walk there. Drag: scroll the view sideways.
   down(x: number, y: number) {
-    this.pressed = true;
-    this.walkToward(x, y);
+    this.press.press(x, y, { x, camX: this.camX });
   }
   move(x: number, y: number) {
-    if (this.pressed) this.walkToward(x, y);
+    const started = this.press.dragged(x, y);
+    if (started) {
+      this.dragFrom = started;
+      this.manualCam = true;
+    }
+    if (this.dragFrom) this.camX = this.clampCam(this.dragFrom.camX - (x - this.dragFrom.x));
   }
-  up() {
-    this.pressed = false;
+  up(x: number, y: number) {
+    this.dragFrom = null;
+    if (!this.press.tapped()) return;
+    this.manualCam = false;
+    this.walkToward(x, y);
   }
 
   // ---------- Loop ----------
 
   update(dt: number) {
     this.time += dt;
+    // Camera glides after the chef.
+    if (!this.manualCam) this.camX += (this.cameraGoal() - this.camX) * Math.min(1, dt * 8);
+    else this.camX = this.clampCam(this.camX); // e.g. the building just grew
+    this.offsetX = Math.round(-this.camX);
     this.chef.update(dt);
     // Stepping into a doorway "bumps" the door open.
     this.doors.update(dt, (x, y) => this.collision.isOccupied(x, y));
@@ -184,11 +234,13 @@ export class WorldScene implements Scene {
     // and nobody standing in the entrance. Otherwise check again shortly.
     this.nextArrival -= dt;
     if (this.nextArrival <= 0) {
-      const taken = new Set(this.customers.map((c) => c.seat));
-      const free = this.seats.filter((s) => !taken.has(s));
+      const taken = new Set(this.customers.map((c) => `${c.seat.x},${c.seat.y}`));
+      const free = this.seats.filter((s) => !taken.has(`${s.x},${s.y}`));
+      const open = this.entrances.filter((e) => !this.collision.isOccupied(e.x, e.y));
+      const door = open[Math.floor(Math.random() * open.length)];
       const roomForOrder = this.pendingOrders < MAX_PENDING_ORDERS;
-      if (roomForOrder && free.length && !this.collision.isOccupied(this.door.x, this.door.y)) {
-        const c = new Customer(free[Math.floor(Math.random() * free.length)], this.door, this.collision);
+      if (roomForOrder && free.length && door) {
+        const c = new Customer(free[Math.floor(Math.random() * free.length)], door, this.collision);
         c.onPay = (p) => this.pay(c, p);
         this.collision.add(c.walker);
         this.customers.push(c);

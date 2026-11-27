@@ -8,8 +8,6 @@ import { listenPointer } from './engine/input';
 import { beep, unlockAudio } from './engine/audio';
 import type { Scene } from './engine/scene';
 import { UI } from './ui/ui';
-import { TileMap } from './world/tilemap';
-import { restaurant } from './world/maps/restaurant';
 import { Kitchen } from './kitchen/model';
 import { WorldScene } from './scenes/world';
 import { StoveScene } from './scenes/stove';
@@ -21,8 +19,7 @@ const app = document.querySelector<HTMLDivElement>('#app')!;
 const { canvas, ctx, ui: uiRoot } = createScreen(app);
 const ui = new UI(uiRoot);
 
-const map = new TileMap(restaurant);
-const kitchen = new Kitchen(map);
+const kitchen = new Kitchen();
 const street = new Street();
 
 let scene: Scene;
@@ -34,10 +31,10 @@ function go(next: Scene) {
 }
 
 const backToWorld = () => go(world);
-const world: WorldScene = new WorldScene(map, kitchen, ui, {
+const world: WorldScene = new WorldScene(street, kitchen, ui, {
   openStove: (stove) => go(new StoveScene(kitchen, stove, ui, backToWorld)),
   openCounter: (counter) => go(new CounterScene(kitchen, counter, ui, backToWorld)),
-  openStreet: () => go(new StreetScene(kitchen, street, ui, backToWorld)),
+  openStreet: () => go(new StreetScene(kitchen, street, ui, backToWorld, () => world.rebuild())),
 });
 go(world);
 

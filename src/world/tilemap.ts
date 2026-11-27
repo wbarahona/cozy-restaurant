@@ -56,6 +56,24 @@ export class TileMap {
     return this.tileAt(x, y)?.solid ?? true;
   }
 
+  /** Wooden crown trim where a wall starts, baseboard where it meets the floor. */
+  private drawWallTrim(ctx: CanvasRenderingContext2D, tile: TileDef, x: number, y: number, px: number, py: number) {
+    if (!tile.wall) return;
+    if (!this.tileAt(x, y - 1)?.wall) {
+      ctx.fillStyle = TILE_PALETTE.d;
+      ctx.fillRect(px, py, TILE, 1);
+      ctx.fillStyle = TILE_PALETTE.e;
+      ctx.fillRect(px, py + 1, TILE, 1);
+    }
+    // Doors and windows reach the floor without a baseboard.
+    if ((tile.baseboard ?? !tile.under) && !this.tileAt(x, y + 1)?.wall) {
+      ctx.fillStyle = TILE_PALETTE.e;
+      ctx.fillRect(px, py + 13, TILE, 1);
+      ctx.fillStyle = TILE_PALETTE.d;
+      ctx.fillRect(px, py + 14, TILE, 2);
+    }
+  }
+
   private prerender(): HTMLCanvasElement {
     const canvas = document.createElement('canvas');
     canvas.width = this.width * TILE;
@@ -68,23 +86,15 @@ export class TileMap {
         const px = x * TILE;
         const py = y * TILE;
 
-        if (tile.under) ctx.drawImage(tile.under, px, py);
-        ctx.drawImage(tile.sprite, px, py);
-
-        // Wooden crown trim where the wall starts...
-        if (tile.wall && !this.tileAt(x, y - 1)?.wall) {
-          ctx.fillStyle = TILE_PALETTE.d;
-          ctx.fillRect(px, py, TILE, 1);
-          ctx.fillStyle = TILE_PALETTE.e;
-          ctx.fillRect(px, py + 1, TILE, 1);
-        }
-
-        // ...and a baseboard where plain wall meets the floor (doors/windows skip it).
-        if (tile.wall && !tile.under && !this.tileAt(x, y + 1)?.wall) {
-          ctx.fillStyle = TILE_PALETTE.e;
-          ctx.fillRect(px, py + 13, TILE, 1);
-          ctx.fillStyle = TILE_PALETTE.d;
-          ctx.fillRect(px, py + 14, TILE, 2);
+        // Overlays (doors, partitions...) go on top of their wall's trim;
+        // a plain wall tile is its own base, so its trim goes on top of it.
+        if (tile.under) {
+          ctx.drawImage(tile.under, px, py);
+          this.drawWallTrim(ctx, tile, x, y, px, py);
+          ctx.drawImage(tile.sprite, px, py);
+        } else {
+          ctx.drawImage(tile.sprite, px, py);
+          this.drawWallTrim(ctx, tile, x, y, px, py);
         }
       }
     }

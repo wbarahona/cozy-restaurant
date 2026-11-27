@@ -12,10 +12,15 @@ export interface Occupant {
  * plus people standing on tiles.
  */
 export class Collision {
-  private readonly map: TileMap;
+  private map: TileMap;
   private readonly occupants = new Set<Occupant>();
 
   constructor(map: TileMap) {
+    this.map = map;
+  }
+
+  /** Swap in a rebuilt map (the restaurant grew). */
+  setMap(map: TileMap) {
     this.map = map;
   }
 

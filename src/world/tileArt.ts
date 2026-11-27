@@ -280,3 +280,32 @@ export const DOOR_OPEN = [
   '.dfeyyyyxxxxxxd.',
   '.dfeyyyyxxxxxxd.',
 ];
+
+// ---------- Partition wall (kitchen | dining hall, seen from above) ----------
+// Flush with the kitchen side of the tile (this version: kitchen on the left;
+// tiles.ts mirrors it for a kitchen on the right).
+
+export const VWALL = Array.from({ length: 16 }, () => 'oppqpo..........');
+
+export const VDOOR = [
+  'oppqpo..........',
+  'oppqpo..........',
+  'oooooo..........',
+  ...Array.from({ length: 10 }, () => '................'),
+  'oooooo..........',
+  'oppqpo..........',
+  'oppqpo..........',
+];
+
+/**
+ * Where a partition meets the kitchen's front wall: that wall carries on under
+ * the partition (trim, wallpaper, baseboard), ending in an outline.
+ */
+export const WALL_END = [
+  'dddddo..........',
+  'eeeeeo..........',
+  ...Array.from({ length: 11 }, () => 'ppqppo..........'),
+  'eeeeeo..........',
+  'dddddo..........',
+  'dddddo..........',
+];
