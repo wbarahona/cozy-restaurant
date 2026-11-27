@@ -37,14 +37,17 @@ export class Customer {
   onPay: ((payment: Payment) => void) | null = null;
 
   private readonly door: Pt;
+  /** Which way is out through the entrance (down on the north side, up on the south). */
+  private readonly outward: Dir;
   private timer = 0;
 
-  constructor(seat: Seat, door: Pt, nav: Navigator) {
+  constructor(seat: Seat, door: Pt, nav: Navigator, outward: Dir = 'down') {
     this.seat = seat;
     this.door = door;
+    this.outward = outward;
     this.sprites = personSprites(randomLook());
     this.walker = new Walker(door.x, door.y, this.sprites.walk, nav);
-    this.walker.enterFrom(door.x, door.y + 1); // step in from below the entrance
+    this.walker.enterFrom(door.x, door.y + (outward === 'down' ? 1 : -1)); // step in through the entrance
     this.walker.onArrive = () => this.arrived();
     this.walker.goTo(seat.x, seat.y);
   }
@@ -76,7 +79,7 @@ export class Customer {
     } else if (this.state === 'leaving') {
       if (w.x === this.door.x && w.y === this.door.y) {
         this.state = 'exiting';
-        w.forceStep('down'); // out the entrance, off the map
+        w.forceStep(this.outward); // out through the entrance
       } else {
         this.timer = 0.5;
       }

@@ -66,8 +66,6 @@ export class Kitchen {
   readonly tables = new Map<string, Burger>();
   /** What the chef is carrying. */
   holding: Burger | null = null;
-  /** The restaurant's money. */
-  money = 0;
 
   constructor(map?: { positionsOf(ch: string): Positioned[] }) {
     if (map) this.sync(map);

@@ -9,12 +9,17 @@ export type Offer =
   | { kind: 'single'; lot: Lot; price: number; options: BlockKind[] }
   | { kind: 'pair'; lots: [back: Lot, street: Lot]; price: number };
 
+export type Side = 'north' | 'south';
+
+export const sideOf = (row: number): Side => (row < 2 ? 'north' : 'south');
 const isNorth = (row: number) => row < 2;
 const streetRow = (north: boolean) => (north ? 1 : 2);
 const backRow = (north: boolean) => (north ? 0 : 3);
 
 export class Street {
   readonly lots: Lot[] = makeLots();
+  /** Column where each branch started (its first kitchen, with the stove). */
+  readonly origin: Partial<Record<Side, number>> = { north: 3 };
 
   lot(col: number, row: number) {
     return this.lots.find((l) => l.col === col && l.row === row);
@@ -61,6 +66,7 @@ export class Street {
     if (offer.kind === 'pair') {
       Object.assign(offer.lots[0], { owner: PLAYER, kind: 'kitchen' });
       Object.assign(offer.lots[1], { owner: PLAYER, kind: 'messhall' });
+      this.origin[sideOf(offer.lots[0].row)] = offer.lots[0].col;
     } else {
       Object.assign(offer.lot, { owner: PLAYER, kind: kind ?? offer.options[0] });
     }

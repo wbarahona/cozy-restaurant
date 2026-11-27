@@ -38,6 +38,8 @@ export const TILES: Record<string, TileDef> = {
   W: { sprite: wall, solid: true, wall: true },
   w: { under: wall, sprite: s('window', art.WINDOW), solid: true, wall: true },
   K: { under: wall, sprite: s('door', art.DOOR), solid: false, wall: true },
+  // Same door set in a kitchen-tiled wall.
+  k: { under: kWall, sprite: s('kitchen door', art.DOOR), solid: false, wall: true },
   T: { under: floor, sprite: s('table', art.TABLE), solid: true },
   // Chairs face the table. Not solid: customers sit on them, and nobody
   // should get stuck behind one.
@@ -53,6 +55,9 @@ export const TILES: Record<string, TileDef> = {
   '?': { under: floor, sprite: s('partition door R', mirror(art.VDOOR)), solid: false },
   '(': { under: floor, sprite: s('wall end L', art.WALL_END), solid: true },
   ')': { under: floor, sprite: s('wall end R', mirror(art.WALL_END)), solid: true },
+  // Partition starting at the top of a kitchen wall (south-side branches).
+  '<': { under: floor, sprite: s('partition cap L', art.VWALL_TOP), solid: true },
+  '>': { under: floor, sprite: s('partition cap R', mirror(art.VWALL_TOP)), solid: true },
   // The partition carries on up through the back wall.
   '{': { under: wall, sprite: s('partition top L', art.VWALL), solid: true, wall: true, baseboard: true },
   '}': { under: wall, sprite: s('partition top R', mirror(art.VWALL)), solid: true, wall: true, baseboard: true },

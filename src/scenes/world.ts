@@ -7,13 +7,13 @@ import { TapOrDrag } from '../kitchen/drag';
 import { Doors } from '../world/doors';
 import { TileMap } from '../world/tilemap';
 import { buildInterior, ownedSpan, BLOCK_W } from '../world/interior';
-import type { Street } from '../street/model';
+import type { Side, Street } from '../street/model';
 import { TILE } from '../world/tiles';
 import type { Pt } from '../world/pathfind';
 import { setText, type UI } from '../ui/ui';
 import { pattyBurnt, type Counter, type Kitchen, type Stove } from '../kitchen/model';
 import { C, cookColor, drawAlarm, drawCoin, drawMiniBurger, rect, Smoke } from '../kitchen/draw';
-import { total, type Payment } from '../kitchen/economy';
+import { total, type Payment, type Wallet } from '../kitchen/economy';
 import { Customer, IMPATIENT_AT, type Seat } from '../entities/customer';
 import { drawGrumpyBubble, drawHeartBubble, drawOrderBubble } from '../entities/bubbles';
 
@@ -40,7 +40,9 @@ const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(ma
 export class WorldScene implements Scene {
   private map!: TileMap;
   private readonly street: Street;
-  private readonly kitchen: Kitchen;
+  readonly side: Side;
+  readonly kitchen: Kitchen;
+  private readonly purse: Wallet;
   private readonly ui: UI;
   private readonly actions: WorldActions;
   private readonly collision: Collision;
@@ -65,27 +67,31 @@ export class WorldScene implements Scene {
   private visible = false;
   private wallet: HTMLDivElement | null = null;
 
-  constructor(street: Street, kitchen: Kitchen, ui: UI, actions: WorldActions) {
+  /** One branch of your restaurant: the side of the street it's on, its own kitchen, shared money. */
+  constructor(street: Street, side: Side, kitchen: Kitchen, purse: Wallet, ui: UI, actions: WorldActions) {
     this.street = street;
+    this.side = side;
     this.kitchen = kitchen;
+    this.purse = purse;
     this.ui = ui;
     this.actions = actions;
     this.rebuild();
     this.collision = new Collision(this.map);
-    const startCol = this.firstKitchenCol;
-    this.chef = new Walker(startCol * BLOCK_W + 3, 10, makeChefFrames(), this.collision);
+    // The chef starts in the dining hall near the branch's first kitchen.
+    const startX = this.firstKitchenCol * BLOCK_W + 3;
+    this.chef = new Walker(startX, side === 'north' ? 10 : 4, makeChefFrames(), this.collision);
     this.collision.add(this.chef);
     this.chef.onArrive = (faced) => faced && this.interact(faced);
     this.camX = this.cameraGoal();
   }
 
   private get firstKitchenCol() {
-    return this.street.lots.find((l) => l.owner?.player && l.kind === 'kitchen' && l.row === 0)!.col;
+    return this.street.origin[this.side]!;
   }
 
   /** (Re)build the inside from the lots you own. Called again after buying lots. */
   rebuild() {
-    this.map = new TileMap(buildInterior(this.street.lots, this.firstKitchenCol));
+    this.map = new TileMap(buildInterior(this.street.lots, this.side, this.firstKitchenCol));
     // Tile x positions never shift when lots are added, so people and stations stay put.
     this.collision?.setMap(this.map);
     this.doors = new Doors(this.map);
@@ -111,7 +117,7 @@ export class WorldScene implements Scene {
 
   /** Keep the view inside your building (centred if it fits on screen). */
   private clampCam(x: number): number {
-    const span = ownedSpan(this.street.lots);
+    const span = ownedSpan(this.street.lots, this.side);
     const left = span.from * TILE;
     const width = (span.to - span.from) * TILE;
     if (width <= VIEW_W) return left - (VIEW_W - width) / 2;
@@ -121,7 +127,7 @@ export class WorldScene implements Scene {
   enter() {
     this.visible = true;
     this.ui.button('Street', 'btn-street', () => this.actions.openStreet());
-    this.wallet = this.ui.text('wallet', `$${this.kitchen.money}`);
+    this.wallet = this.ui.text('wallet', `$${this.purse.money}`);
   }
 
   leave() {
@@ -132,11 +138,11 @@ export class WorldScene implements Scene {
   /** A customer finished eating and paid. */
   private pay(c: Customer, p: Payment) {
     const amount = total(p);
-    this.kitchen.money += amount;
+    this.purse.money += amount;
     const note = p.burnt ? 'burnt · no tip' : `tip $${p.tip}`;
     if (this.visible && this.wallet) {
       this.ui.floatText([`+$${amount}`, note], this.offsetX + c.seat.x * TILE + 8, this.offsetY + c.seat.y * TILE - 22);
-      setText(this.wallet, `$${this.kitchen.money}`);
+      setText(this.wallet, `$${this.purse.money}`);
       this.ui.bump(this.wallet);
     } else {
       this.ui.toast(`A customer paid $${amount} (${note})`);
@@ -240,7 +246,7 @@ export class WorldScene implements Scene {
       const door = open[Math.floor(Math.random() * open.length)];
       const roomForOrder = this.pendingOrders < MAX_PENDING_ORDERS;
       if (roomForOrder && free.length && door) {
-        const c = new Customer(free[Math.floor(Math.random() * free.length)], door, this.collision);
+        const c = new Customer(free[Math.floor(Math.random() * free.length)], door, this.collision, this.side === 'north' ? 'down' : 'up');
         c.onPay = (p) => this.pay(c, p);
         this.collision.add(c.walker);
         this.customers.push(c);
@@ -292,7 +298,8 @@ export class WorldScene implements Scene {
 
     // Fire alarm on the kitchen wall, above the first stove.
     const first = this.kitchen.stoves.values().next().value;
-    if (first) drawAlarm(ctx, ox + first.x * TILE + 3, oy + 4, this.kitchen.burning, this.time);
+    // On the wall tile right above the stove (works for both sides of the street).
+    if (first) drawAlarm(ctx, ox + first.x * TILE + 3, oy + (first.y - 1) * TILE + 4, this.kitchen.burning, this.time);
 
     if (this.chef.tapped) this.drawTargetMarker(ctx, this.chef.tapped);
 

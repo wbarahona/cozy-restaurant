@@ -3,6 +3,7 @@
 // when you buy more lots (nothing on the map shifts around).
 import type { MapData } from './tilemap';
 import { COLUMNS, type Lot } from '../street/layout';
+import type { Side } from '../street/model';
 
 export const BLOCK_W = 7;
 
@@ -15,6 +16,56 @@ const FRONT_HALL = ['P.....P', '[T].[T]', '.......', '[T].[T]', '.......', '..EE
 
 const VOID = '#'.repeat(BLOCK_W);
 
+// South side of the street. The camera still looks north, so here the street
+// is at the top: the dining hall (with its front door in its top wall) sits
+// above the kitchen. The kitchen's far wall is nearest the camera, so hidden.
+const S_FRONT_HALL = ['WwWWWwW', 'WWWKWWW', 'P.EEE.P', '[T].[T]', '.......', '[T].[T]'];
+const S_FIRST_KITCHEN = ['FGC,CCC', ',,,,,,,', ',,,,,,,', ',,,,,,,', ',,,,,,,'];
+const S_KITCHEN = ['CCC,CCC', ',,,,,,,', ',,,,,,,', ',,,,,,,', ',,,,,,,'];
+const S_BACK_HALL = ['.......', '[T].[T]', '.......', '[T].[T]', '.......'];
+
+/** South side: the row between the dining hall above and the back block below. */
+function southDivider(front: Lot | undefined, back: Lot | undefined): string {
+  if (!front) return back ? (back.kind === 'kitchen' ? 'XXXXXXX' : 'WWWWWWW') : VOID;
+  if (back?.kind === 'kitchen') return 'XXXkXXX'; // kitchen-tiled wall with a door
+  if (back?.kind === 'messhall') return '.......'; // one open dining room
+  return VOID; // the near side of the building: hidden
+}
+
+function buildSouth(lots: Lot[], firstKitchenCol: number): MapData {
+  const mine = (col: number, row: number) => lots.find((l) => l.col === col && l.row === row && l.owner?.player);
+  const rows: string[] = Array.from({ length: 6 + 1 + 5 }, () => '');
+  for (let col = 0; col < COLUMNS; col++) {
+    const front = mine(col, 2);
+    const back = mine(col, 3);
+    const top = front ? S_FRONT_HALL : Array(6).fill(VOID);
+    const bottom =
+      back?.kind === 'kitchen'
+        ? col === firstKitchenCol
+          ? S_FIRST_KITCHEN
+          : S_KITCHEN
+        : back?.kind === 'messhall'
+          ? S_BACK_HALL
+          : Array(5).fill(VOID);
+    let mid = southDivider(front, back);
+    let back5 = bottom;
+
+    // A back-row dining hall beside a kitchen: partition down its edge, with a
+    // doorway on a floor row, running up to the top of the kitchen's wall.
+    if (back?.kind === 'messhall') {
+      const edges: [number, string, string, string][] = []; // [column, wall, doorway, capped top]
+      if (mine(col - 1, 3)?.kind === 'kitchen') edges.push([0, '|', '/', '<']);
+      if (mine(col + 1, 3)?.kind === 'kitchen') edges.push([BLOCK_W - 1, '!', '?', '>']);
+      const put = (s: string, e: number, c: string) => s.slice(0, e) + c + s.slice(e + 1);
+      back5 = bottom.map((r, i) => edges.reduce((s, [e, wall, door]) => put(s, e, i === 2 ? door : wall), r));
+      if (mid === '.......') for (const [e, , , end] of edges) mid = put(mid, e, end);
+    }
+
+    [...top, mid, ...back5].forEach((r, i) => (rows[i] += r));
+  }
+  return { name: 'branch south', rows };
+}
+
 /** The row between the back block and the street block of one column. */
 function divider(back: Lot | undefined, front: Lot | undefined): string {
   if (!back && !front) return VOID;
@@ -23,8 +74,9 @@ function divider(back: Lot | undefined, front: Lot | undefined): string {
   return 'WWWWWWW'; // outside wall
 }
 
-/** Interior for the player's side of the street north of the road. */
-export function buildInterior(lots: Lot[], firstKitchenCol: number): MapData {
+/** Interior of the player's branch on one side of the street. */
+export function buildInterior(lots: Lot[], side: Side, firstKitchenCol: number): MapData {
+  if (side === 'south') return buildSouth(lots, firstKitchenCol);
   const mine = (col: number, row: number) => lots.find((l) => l.col === col && l.row === row && l.owner?.player);
   const rows: string[] = Array.from({ length: 5 + 1 + 6 }, () => '');
 
@@ -64,7 +116,7 @@ export function buildInterior(lots: Lot[], firstKitchenCol: number): MapData {
 }
 
 /** Pixel span (in tiles) of the owned columns, for the camera. */
-export function ownedSpan(lots: Lot[]): { from: number; to: number } {
-  const cols = lots.filter((l) => l.owner?.player && l.row < 2).map((l) => l.col);
+export function ownedSpan(lots: Lot[], side: Side): { from: number; to: number } {
+  const cols = lots.filter((l) => l.owner?.player && (l.row < 2) === (side === 'north')).map((l) => l.col);
   return { from: Math.min(...cols) * BLOCK_W, to: (Math.max(...cols) + 1) * BLOCK_W };
 }

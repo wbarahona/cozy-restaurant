@@ -2,10 +2,11 @@ import type { Scene } from '../engine/scene';
 import { VIEW_W, VIEW_H } from '../engine/screen';
 import { gp, setText, type UI } from '../ui/ui';
 import { pattyBurnt, type Kitchen } from '../kitchen/model';
+import type { Wallet } from '../kitchen/economy';
 import { C, drawArrow, drawCoin, rect, Smoke } from '../kitchen/draw';
 import { TapOrDrag } from '../kitchen/drag';
 import { COLUMNS, STREET_NAME, type BlockKind, type Lot } from '../street/layout';
-import type { Offer, Street } from '../street/model';
+import { sideOf, type Offer, type Side, type Street } from '../street/model';
 import { chimneyAt, drawBuilding, drawEmptyLot, drawGround, drawRoad, LOT, type Joins } from '../street/draw';
 import { HEADER_H } from './closeup';
 
@@ -21,7 +22,11 @@ const KIND_NAME: Record<BlockKind, string> = { kitchen: 'Kitchen', messhall: 'Di
 
 /** Bird's-eye view of the street. Drag to scroll, tap lots to buy, tap your place to go in. */
 export class StreetScene implements Scene {
-  private readonly kitchen: Kitchen;
+  private readonly purse: Wallet;
+  /** Each branch's kitchen, if that branch exists (for chimney smoke). */
+  private readonly kitchenOf: (side: Side) => Kitchen | undefined;
+  /** Go into your branch on that side of the street. */
+  private readonly enterBranch: (side: Side) => void;
   private readonly street: Street;
   private readonly ui: UI;
   private readonly close: () => void;
@@ -38,8 +43,18 @@ export class StreetScene implements Scene {
   private offer: Offer | null = null;
   private panel: HTMLDivElement | null = null;
 
-  constructor(kitchen: Kitchen, street: Street, ui: UI, close: () => void, onPurchase: () => void) {
-    this.kitchen = kitchen;
+  constructor(
+    purse: Wallet,
+    street: Street,
+    ui: UI,
+    close: () => void,
+    onPurchase: () => void,
+    kitchenOf: (side: Side) => Kitchen | undefined,
+    enterBranch: (side: Side) => void,
+  ) {
+    this.purse = purse;
+    this.kitchenOf = kitchenOf;
+    this.enterBranch = enterBranch;
     this.street = street;
     this.ui = ui;
     this.close = close;
@@ -57,7 +72,7 @@ export class StreetScene implements Scene {
     if (import.meta.env.DEV) {
       // Test money, only when running `npm run dev`.
       this.ui.button('+$1000', 'btn-dev-money', () => {
-        this.kitchen.money += 1000;
+        this.purse.money += 1000;
         this.ui.bump(this.wallet);
         this.refreshPanel();
       });
@@ -131,7 +146,7 @@ export class StreetScene implements Scene {
     title.textContent = offer.kind === 'pair' ? `New branch · $${offer.price}` : `Empty lot · $${offer.price}`;
     const sub = document.createElement('div');
     sub.className = 'buy-sub';
-    const short = offer.price - this.kitchen.money;
+    const short = offer.price - this.purse.money;
     sub.textContent =
       short > 0
         ? `You need $${short} more`
@@ -156,8 +171,8 @@ export class StreetScene implements Scene {
 
   private purchase(kind?: BlockKind) {
     const offer = this.offer;
-    if (!offer || this.kitchen.money < offer.price) return;
-    this.kitchen.money -= offer.price;
+    if (!offer || this.purse.money < offer.price) return;
+    this.purse.money -= offer.price;
     this.street.buy(offer, kind);
     this.onPurchase();
     this.closeOffer();
@@ -213,7 +228,7 @@ export class StreetScene implements Scene {
     if (!this.press.tapped()) return;
     const lot = this.lotAt(x, y);
     if (!lot) return this.closeOffer();
-    if (lot.owner?.player) this.close();
+    if (lot.owner?.player) this.enterBranch(sideOf(lot.row));
     else if (lot.owner) {
       this.closeOffer();
       this.ui.toast(`${lot.owner.name} · a rival restaurant`);
@@ -224,16 +239,20 @@ export class StreetScene implements Scene {
 
   update(dt: number) {
     this.time += dt;
-    setText(this.wallet, `$${this.kitchen.money}`);
+    setText(this.wallet, `$${this.purse.money}`);
 
     // Rivals are always busy; your chimneys smoke only while you cook.
-    const cooking = [...this.kitchen.stoves.values()].flatMap((s) => s.burners).filter((b) => b.patty);
-    const burning = cooking.some((b) => pattyBurnt(b.patty!));
+    const heat = (side: Side) => {
+      const pans = [...(this.kitchenOf(side)?.stoves.values() ?? [])].flatMap((s) => s.burners).filter((b) => b.patty);
+      return { cooking: pans.length, burning: pans.some((b) => pattyBurnt(b.patty!)) };
+    };
+    const sides = { north: heat('north'), south: heat('south') };
     for (const lot of this.street.lots) {
       if (lot.kind !== 'kitchen' || !lot.owner) continue;
       const c = chimneyAt(lot, this.lotX(lot), ROW_Y[lot.row]);
+      const h = sides[sideOf(lot.row)];
       if (!lot.owner.player) this.smoke.spray(dt, 1.5, c.x, c.y, false);
-      else if (cooking.length) this.smoke.spray(dt, burning ? 8 : 2 + cooking.length, c.x, c.y, burning);
+      else if (h.cooking) this.smoke.spray(dt, h.burning ? 8 : 2 + h.cooking, c.x, c.y, h.burning);
     }
     this.smoke.update(dt);
 

@@ -1,5 +1,10 @@
 // Prices and tips. Tweak freely.
 
+/** Money is shared by all your branches. */
+export interface Wallet {
+  money: number;
+}
+
 export const BURGER_PRICE = 10;
 
 /** Tip by how long the customer waited at their table, fastest first. */

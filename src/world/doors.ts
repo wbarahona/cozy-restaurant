@@ -45,7 +45,7 @@ export class Doors {
   private readonly doors: Door[];
 
   constructor(map: TileMap) {
-    this.doors = map.positionsOf('K').map(({ x, y }) => new Door(x, y));
+    this.doors = [...map.positionsOf('K'), ...map.positionsOf('k')].map(({ x, y }) => new Door(x, y));
   }
 
   /** `occupied` tells whether someone is in (or stepping into) a tile. */

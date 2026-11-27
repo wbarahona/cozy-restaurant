@@ -309,3 +309,6 @@ export const WALL_END = [
   'dddddo..........',
   'dddddo..........',
 ];
+
+/** Top end of a partition, capped, running alongside a kitchen wall (south-side branches). */
+export const VWALL_TOP = ['oooooo..........', ...Array.from({ length: 15 }, () => 'oppqpo..........')];
