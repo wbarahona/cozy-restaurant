@@ -96,6 +96,10 @@ enterBranch('north');
 
 listenPointer(app, canvas, () => scene, unlockAudio);
 
+// Dev only: speed up the clock with ?speed=N in the URL (e.g. ?speed=30 makes
+// a whole day last 1 minute). Only the clock speeds up, not cooking or walking.
+const timeSpeed = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('speed')) || 1 : 1;
+
 // Dev only (`npm run dev`): tap the clock to jump ahead one hour.
 if (import.meta.env.DEV) {
   const clockEl = uiRoot.querySelector<HTMLElement>('.hud-clock')!;
@@ -129,7 +133,7 @@ startLoop(
       summary.update(dt);
       return;
     }
-    clock.update(dt);
+    clock.update(dt * timeSpeed);
     if (clock.closed) return closeUp();
 
     active.kitchen.update(dt);

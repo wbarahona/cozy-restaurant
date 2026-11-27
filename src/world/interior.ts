@@ -10,7 +10,7 @@ export const BLOCK_W = 7;
 // Back row (behind the street row): 5 rows tall.
 const FIRST_KITCHEN = ['XXXXXXX', 'XXXXXXX', 'FGCCCCC', ',,,,,,,', ',,,,,,,'];
 const KITCHEN = ['XXXXXXX', 'XXXXXXX', 'CCCCCCC', ',,,,,,,', ',,,,,,,'];
-const BACK_HALL = ['WWwWWwW', 'WWWWWWW', '.......', '[T].[T]', '.......'];
+const BACK_HALL = ['WwWWwWW', 'WWWWWWW', '.......', '[T].[T]', '.......'];
 // Street row: 6 rows tall, entrance mat at the bottom.
 const FRONT_HALL = ['P.....P', '[T].[T]', '.......', '[T].[T]', '.......', '..EEE..'];
 
@@ -19,7 +19,7 @@ const VOID = '#'.repeat(BLOCK_W);
 // South side of the street. The camera still looks north, so here the street
 // is at the top: the dining hall (with its front door in its top wall) sits
 // above the kitchen. The kitchen's far wall is nearest the camera, so hidden.
-const S_FRONT_HALL = ['WwWWWwW', 'WWWKWWW', 'P.EEE.P', '[T].[T]', '.......', '[T].[T]'];
+const S_FRONT_HALL = ['WwWWwWW', 'WWWOWWW', 'P.EEE.P', '[T].[T]', '.......', '[T].[T]'];
 const S_FIRST_KITCHEN = ['FGC,CCC', ',,,,,,,', ',,,,,,,', ',,,,,,,', ',,,,,,,'];
 const S_KITCHEN = ['CCC,CCC', ',,,,,,,', ',,,,,,,', ',,,,,,,', ',,,,,,,'];
 const S_BACK_HALL = ['.......', '[T].[T]', '.......', '[T].[T]', '.......'];

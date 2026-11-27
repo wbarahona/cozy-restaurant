@@ -9,7 +9,7 @@ import { COLUMNS, STREET_NAME, type BlockKind, type Lot } from '../street/layout
 import { sideOf, type Offer, type Side, type Street } from '../street/model';
 import { chimneyAt, drawBuilding, drawEmptyLot, drawGround, drawRoad, LOT, type Joins } from '../street/draw';
 import { StreetLife, drawDrains, drawLamps, drawLampGlow, type RoadGeo } from '../street/life';
-import { applyWash, glow, lightAt } from '../game/lighting';
+import { applyWash, glow, lightAt, windowLightAt } from '../game/lighting';
 import type { Clock } from '../game/clock';
 import { facesStreetDown } from '../street/layout';
 
@@ -309,6 +309,14 @@ export class StreetScene implements Scene {
 
     // Time of day: tint everything, then let the lights shine through.
     applyWash(ctx, light, 0, 0, VIEW_W, VIEW_H);
+    // Sunlight colour of the hour (same as through the windows inside).
+    const sun = windowLightAt(this.clock.minutes);
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.globalAlpha = 0.1 * sun.power;
+    ctx.fillStyle = sun.color;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.restore();
     ctx.save();
     ctx.translate(-Math.round(this.scroll), 0);
     if (light.lamps > 0) {

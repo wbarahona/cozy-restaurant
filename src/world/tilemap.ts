@@ -99,6 +99,29 @@ export class TileMap {
         }
       }
     }
+    // Second pass: things that cover neighbouring tiles.
+    for (let y = 0; y < this.height; y++) {
+      for (let x = 0; x < this.width; x++) {
+        const tile = this.tileAt(x, y)!;
+        if (tile.overlay) ctx.drawImage(tile.overlay, x * TILE, y * TILE);
+        if (tile.duct) this.drawDuct(ctx, x, y, tile.sprite.height);
+      }
+    }
     return canvas;
+  }
+
+  /** Extractor duct from the top of a tall sprite up through every wall tile above it. */
+  private drawDuct(ctx: CanvasRenderingContext2D, x: number, y: number, spriteH: number) {
+    let top = y;
+    while (this.tileAt(x, top - 1)?.wall) top--;
+    const from = top * TILE;
+    const to = (y + 1) * TILE - spriteH; // where the sprite (hood) starts
+    if (to <= from) return;
+    const px = x * TILE;
+    const cols: [number, string][] = [[5, TILE_PALETTE.o], [6, '#c9d1d4'], [7, '#8d969b'], [8, '#8d969b'], [9, '#8d969b'], [10, TILE_PALETTE.o]];
+    for (const [cx, color] of cols) {
+      ctx.fillStyle = color;
+      ctx.fillRect(px + cx, from, 1, to - from);
+    }
   }
 }

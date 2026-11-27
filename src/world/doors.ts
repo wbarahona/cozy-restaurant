@@ -1,5 +1,5 @@
 import { makeSprite } from '../gfx/pixelart';
-import { DOOR, DOOR_AJAR, DOOR_OPEN, TILE_PALETTE } from './tileArt';
+import { DOOR, DOOR_AJAR, DOOR_AJAR_STREET, DOOR_OPEN, DOOR_OPEN_STREET, TILE_PALETTE } from './tileArt';
 import { TILE } from './tiles';
 import type { TileMap } from './tilemap';
 
@@ -7,11 +7,13 @@ const OPEN_TIME = 0.1; // swings open fast when bumped...
 const CLOSE_TIME = 0.25; // ...and eases shut
 const HOLD_TIME = 0.3; // stays open a moment after you pass
 
-let frames: HTMLCanvasElement[] | null = null;
-const doorFrames = () =>
-  (frames ??= [DOOR, DOOR_AJAR, DOOR_OPEN].map((rows, i) =>
-    makeSprite(`door ${i}`, rows, TILE_PALETTE),
-  ));
+type Frames = HTMLCanvasElement[];
+const cache: Record<string, Frames> = {};
+const makeFrames = (name: string, art: string[][]): Frames =>
+  (cache[name] ??= art.map((rows, i) => makeSprite(`${name} ${i}`, rows, TILE_PALETTE)));
+/** Inside doors show kitchen floor through the gap; the entrance shows the pavement. */
+const insideFrames = () => makeFrames('door', [DOOR, DOOR_AJAR, DOOR_OPEN]);
+const streetFrames = () => makeFrames('entrance', [DOOR, DOOR_AJAR_STREET, DOOR_OPEN_STREET]);
 
 /** A swinging door that opens when someone steps into its tile. */
 class Door {
@@ -19,10 +21,12 @@ class Door {
   readonly y: number;
   private openness = 0; // 0 closed .. 1 fully open
   private hold = 0;
+  private readonly frames: () => Frames;
 
-  constructor(x: number, y: number) {
+  constructor(x: number, y: number, frames: () => Frames) {
     this.x = x;
     this.y = y;
+    this.frames = frames;
   }
 
   update(dt: number, someoneInside: boolean) {
@@ -34,7 +38,7 @@ class Door {
   }
 
   get frame(): HTMLCanvasElement {
-    const f = doorFrames();
+    const f = this.frames();
     if (this.openness < 0.34) return f[0];
     if (this.openness < 0.8) return f[1];
     return f[2];
@@ -45,7 +49,10 @@ export class Doors {
   private readonly doors: Door[];
 
   constructor(map: TileMap) {
-    this.doors = [...map.positionsOf('K'), ...map.positionsOf('k')].map(({ x, y }) => new Door(x, y));
+    this.doors = [
+      ...[...map.positionsOf('K'), ...map.positionsOf('k')].map(({ x, y }) => new Door(x, y, insideFrames)),
+      ...map.positionsOf('O').map(({ x, y }) => new Door(x, y, streetFrames)),
+    ];
   }
 
   /** `occupied` tells whether someone is in (or stepping into) a tile. */

@@ -33,6 +33,8 @@ export const TILE_PALETTE = {
   M: '#8d969b', // metal
   N: '#4a4f54', // grill dark
   B: '#2c2f33', // grill grate
+  Q: '#d6cfc2', // pavement
+  R: '#bdb5a6', // pavement joints
 } as const;
 
 export const FLOOR = [
@@ -338,3 +340,78 @@ export const WALL_END = [
 
 /** Top end of a partition, capped, running alongside a kitchen wall (south-side branches). */
 export const VWALL_TOP = ['oooooo..........', ...Array.from({ length: 15 }, () => 'oppqpo..........')];
+
+/** Big street-facing window, 2x2 tiles, drawn over a wall (matches the street view). */
+export const BIG_WINDOW = [
+  '................................',
+  '................................',
+  '................................',
+  '.....dddddddddddddddddddddd.....',
+  '.....dhgggggggggggggggggggd.....',
+  '.....dhhggggggggggggggggggd.....',
+  '.....dghhgggggggggggggggggd.....',
+  '.....dgghhggggggggggggggggd.....',
+  '.....dhgghhgggggggggggggggd.....',
+  '.....dghgghhggggggggggggggd.....',
+  '.....dgghgghhgggggggggggggd.....',
+  '.....dggghgghhggggggggggggd.....',
+  '.....dgggghgghggggggggggggd.....',
+  '.....dggggghggggggggggggggd.....',
+  '.....dgggggghgggggggggggggd.....',
+  '.....dggggggghggggggggggggd.....',
+  '.....dggggggggggggggggggggd.....',
+  '.....dggggggggggggggggggggd.....',
+  '.....dggggggggggggggggggggd.....',
+  '.....dggggggggggggggggggggd.....',
+  '.....dggggggggggggggggggggd.....',
+  '.....dggggggggggggggggggggd.....',
+  '.....dggggggggggggggggggggd.....',
+  '.....dggggggggggggggggggggd.....',
+  '.....dggggggggggggggggggggd.....',
+  '.....dddddddddddddddddddddd.....',
+  '....eeeeeeeeeeeeeeeeeeeeeeee....',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+];
+
+// Entrance door: same swing, but the pavement outside shows through.
+export const DOOR_AJAR_STREET = [
+  '.dddddddddddddd.',
+  '.dfffffffQQQQQd.',
+  '.dfffffffQQQQQd.',
+  '.dffoooffQQQQQd.',
+  '.dffohoffQQQQQd.',
+  '.dffogoffRRRRRd.',
+  '.dffogoffQQQRQd.',
+  '.dffoooffQQQRQd.',
+  '.dfffffffQQQRQd.',
+  '.deeeeeeeQQQRQd.',
+  '.dfffffffQQQRQd.',
+  '.dfffffffRRRRRd.',
+  '.dfffffffQQQQQd.',
+  '.dfffffffQQQQQd.',
+  '.dfffffffQQQQQd.',
+  '.dfffffffQQQQQd.',
+];
+
+export const DOOR_OPEN_STREET = [
+  '.dddddddddddddd.',
+  '.dfeQQQQRQQQQQd.',
+  '.dfeQQQQRQQQQQd.',
+  '.dfeQQQQRQQQQQd.',
+  '.dfeQQQQRQQQQQd.',
+  '.dfeRRRRRRRRRRd.',
+  '.dfeRQQQQQQQRQd.',
+  '.dfeRQQQQQQQRQd.',
+  '.dfeRQQQQQQQRQd.',
+  '.dfeRQQQQQQQRQd.',
+  '.dfeRQQQQQQQRQd.',
+  '.dfeRRRRRRRRRRd.',
+  '.dfeQQQQRQQQQQd.',
+  '.dfeQQQQRQQQQQd.',
+  '.dfeQQQQRQQQQQd.',
+  '.dfeQQQQRQQQQQd.',
+];

@@ -16,7 +16,7 @@ import { setText, type UI } from '../ui/ui';
 import { pattyBurnt, type Counter, type Kitchen, type Stove } from '../kitchen/model';
 import { C, cookColor, drawAlarm, drawCoin, drawMiniBurger, rect, Smoke } from '../kitchen/draw';
 import { total, type Payment, type Wallet } from '../kitchen/economy';
-import { applyWash, daylight, lightAt } from '../game/lighting';
+import { applyWash, glow, lightAt, windowLightAt } from '../game/lighting';
 import { Customer, IMPATIENT_AT, type Seat } from '../entities/customer';
 import { drawGrumpyBubble, drawHeartBubble, drawOrderBubble } from '../entities/bubbles';
 
@@ -66,6 +66,11 @@ export class WorldScene implements Scene {
   private seats: Seat[] = [];
   /** Middle tile of each entrance mat (one per street-side dining hall). */
   private entrances: Pt[] = [];
+  /**
+   * Invisible light sources sitting on window edges (map pixels). Only the
+   * half on the room side shows: `into` is the direction the light falls.
+   */
+  private windowLights: (Pt & { into: 'down' | 'up' })[] = [];
   private customers: Customer[] = [];
   private nextArrival = 2;
   /** True while this scene is on screen (it also runs in the background). */
@@ -121,6 +126,20 @@ export class WorldScene implements Scene {
       .positionsOf('E')
       .filter(({ x, y }) => this.map.charAt(x - 1, y) === 'E' && this.map.charAt(x + 1, y) === 'E');
     this.offsetY = Math.floor((VIEW_H - this.map.image.height) / 2);
+
+    // A light on the bottom edge of each big window, falling into the room.
+    this.windowLights = this.map
+      .positionsOf('w')
+      .map(({ x, y }) => ({ x: (x + 1) * TILE, y: (y + 2) * TILE, into: 'down' as const }));
+    // North of the road the shop-front windows are in the near wall (not
+    // drawn), so their light comes in along the bottom edge.
+    if (this.side === 'north') {
+      const bottom = this.map.height * TILE;
+      for (const l of this.street.lots.filter((l) => l.owner?.player && l.row === 1)) {
+        const x = l.col * BLOCK_W * TILE;
+        this.windowLights.push({ x: x + 1.6 * TILE, y: bottom, into: 'up' }, { x: x + 5.4 * TILE, y: bottom, into: 'up' });
+      }
+    }
   }
 
   /** Where the camera wants to be: on the chef, kept inside your building. */
@@ -339,45 +358,28 @@ export class WorldScene implements Scene {
 
     this.smoke.draw(ctx);
     // Indoors the lights are always on: time of day only tints gently, the
-    // room sits a little in the shade, and by day sun pours in at the front.
+    // room sits a little in the shade, and the windows let the outside light in.
     const span = ownedSpan(this.street.lots, this.side);
     const area = [this.offsetX + span.from * TILE, this.offsetY, (span.to - span.from) * TILE, this.map.image.height] as const;
     applyWash(ctx, lightAt(this.clock.minutes, 0.35), ...area);
     applyWash(ctx, { wash: 'rgb(228,221,210)', lamps: 0 }, ...area);
-    const sun = daylight(this.clock.minutes);
-    if (sun > 0) this.drawSunbeams(ctx, sun);
+    const sun = windowLightAt(this.clock.minutes);
+    // Each window light shows only its room-side half, inside the building.
+    for (const l of this.windowLights) {
+      const lx = this.offsetX + l.x;
+      const ly = this.offsetY + l.y;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(...area);
+      ctx.clip();
+      ctx.beginPath();
+      ctx.rect(lx - 30, l.into === 'down' ? ly : ly - 30, 60, 30);
+      ctx.clip();
+      glow(ctx, lx, ly, 26, sun.power * 1.6, sun.color);
+      ctx.restore();
+    }
   }
 
-  /**
-   * Slanted beams of sunlight from the front windows and door of each
-   * street-side dining hall. North of the road the front is the bottom edge
-   * (beams reach up); south of it, the top wall (beams fall down).
-   */
-  private drawSunbeams(ctx: CanvasRenderingContext2D, sun: number) {
-    const north = this.side === 'north';
-    const frontRow = north ? 1 : 2;
-    const fronts = this.street.lots.filter((l) => l.owner?.player && l.row === frontRow);
-    const edgeY = this.offsetY + (north ? this.map.height * TILE : 2 * TILE);
-    const LEN = 46;
-    ctx.save();
-    ctx.globalCompositeOperation = 'screen';
-    ctx.fillStyle = '#fff0c0';
-    for (const lot of fronts) {
-      const blockX = this.offsetX + lot.col * BLOCK_W * TILE;
-      // [tile column within the block, beam width]: two windows and the door.
-      for (const [col, w] of [[1, 12], [3, 9], [5, 12]] as const) {
-        const x0 = blockX + col * TILE + (TILE - w) / 2;
-        for (let d = 0; d < LEN; d++) {
-          // Stepped fade (pixel-art style), slanting as the sun comes in.
-          ctx.globalAlpha = sun * 0.2 * (1 - Math.floor((d / LEN) * 4) / 4);
-          const x = Math.round(x0 - d * 0.45);
-          const y = north ? edgeY - 1 - d : edgeY + d;
-          ctx.fillRect(x, y, w, 1);
-        }
-      }
-    }
-    ctx.restore();
-  }
 
   private drawChef(ctx: CanvasRenderingContext2D) {
     const cx = Math.round(this.offsetX + this.chef.drawX * TILE);

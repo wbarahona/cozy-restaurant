@@ -45,7 +45,34 @@ export function lightAt(minutes: number, strength = 1): Light {
   return { wash: `rgb(${wash.join(',')})`, lamps: mix(a.lamps, b.lamps, t) };
 }
 
-/** How much sunlight there is (0 at night, 1 in full day), for sunbeams through windows. */
+interface WindowKey {
+  at: number;
+  color: RGB;
+  power: number;
+}
+
+/** Light coming in through windows: dawn, midday, sunset, night (moonlight). */
+const WINDOW_KEYS: WindowKey[] = [
+  { at: h(7), color: [255, 170, 100], power: 0.9 }, // dawn
+  { at: h(9), color: [255, 246, 214], power: 1 }, // midday
+  { at: h(16, 30), color: [255, 246, 214], power: 1 },
+  { at: h(18), color: [255, 130, 90], power: 0.9 }, // sunset
+  { at: h(19, 30), color: [140, 165, 255], power: 0.45 }, // night
+  { at: h(24), color: [140, 165, 255], power: 0.45 },
+];
+
+/** Colour and strength of the light a window lets in at this time. */
+export function windowLightAt(minutes: number): { color: string; power: number } {
+  let i = WINDOW_KEYS.findIndex((k) => k.at > minutes);
+  if (i <= 0) i = i === 0 ? 1 : WINDOW_KEYS.length - 1;
+  const a = WINDOW_KEYS[i - 1];
+  const b = WINDOW_KEYS[i];
+  const t = Math.max(0, Math.min(1, (minutes - a.at) / (b.at - a.at)));
+  const c = a.color.map((v, j) => Math.round(mix(v, b.color[j], t)));
+  return { color: `rgb(${c.join(',')})`, power: mix(a.power, b.power, t) };
+}
+
+/** How much sunlight there is (0 at night, 1 in full day). */
 export function daylight(minutes: number): number {
   const ramp = (a: number, b: number) => Math.max(0, Math.min(1, (minutes - a) / (b - a)));
   return Math.min(ramp(h(7), h(9)), 1 - ramp(h(17, 30), h(19, 30)));

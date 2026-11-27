@@ -12,6 +12,10 @@ export interface TileDef {
   wall?: boolean;
   /** Force a baseboard even though the tile has an `under` layer. */
   baseboard?: boolean;
+  /** Drawn after all tiles, at this tile's corner (can cover neighbours, e.g. a 2x2 window). */
+  overlay?: HTMLCanvasElement;
+  /** An extractor duct runs from this tile's sprite up through the wall above to the ceiling. */
+  duct?: boolean;
 }
 
 const s = (name: string, rows: readonly string[]) =>
@@ -36,8 +40,11 @@ export const TILES: Record<string, TileDef> = {
   '#': { sprite: voidTile, solid: true },
   '.': { sprite: floor, solid: false },
   W: { sprite: wall, solid: true, wall: true },
-  w: { under: wall, sprite: s('window', art.WINDOW), solid: true, wall: true },
+  // Big window: anchors a 2x2-tile window over the wall to its right and below.
+  w: { sprite: wall, solid: true, wall: true, overlay: s('big window', art.BIG_WINDOW) },
   K: { under: wall, sprite: s('door', art.DOOR), solid: false, wall: true },
+  // Front entrance (south-side branches): opens onto the pavement.
+  O: { under: wall, sprite: s('entrance', art.DOOR), solid: false, wall: true },
   // Same door set in a kitchen-tiled wall.
   k: { under: kWall, sprite: s('kitchen door', art.DOOR), solid: false, wall: true },
   T: { under: floor, sprite: s('table', art.TABLE), solid: true },
@@ -66,6 +73,6 @@ export const TILES: Record<string, TileDef> = {
   ',': { sprite: kFloor, solid: false },
   X: { sprite: kWall, solid: true, wall: true },
   F: { under: kFloor, sprite: s('fridge', art.FRIDGE), solid: true },
-  G: { under: kFloor, sprite: s('grill', art.GRILL), solid: true },
+  G: { under: kFloor, sprite: s('grill', art.GRILL), solid: true, duct: true },
   C: { under: kFloor, sprite: s('counter', art.COUNTER), solid: true },
 };

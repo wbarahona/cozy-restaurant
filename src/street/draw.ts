@@ -156,7 +156,8 @@ function drawPlainWall(ctx: Ctx, x: number, y: number, j: Joins) {
 }
 
 /** Back of the building (south side of the street): brick, back door, bins. */
-function drawBackWall(ctx: Ctx, x: number, y: number, j: Joins) {
+/** `kitchen`: kitchens get a back door and bins; a dining hall's back wall is plain. */
+function drawBackWall(ctx: Ctx, x: number, y: number, j: Joins, kitchen: boolean) {
   const wy = wallBox(ctx, x, y, j, BRICK);
   const l = j.left ? 0 : 3;
   const r = j.right ? 0 : 3;
@@ -165,6 +166,7 @@ function drawBackWall(ctx: Ctx, x: number, y: number, j: Joins) {
     rect(ctx, x + l, by, LOT - l - r, 1, MORTAR);
     for (let bx = x + l + (row % 2 ? 2 : 5); bx < x + LOT - r; bx += 6) rect(ctx, bx, by - 2, 1, 2, MORTAR);
   }
+  if (!kitchen) return;
   // Metal back door with a little step.
   rect(ctx, x + 30, wy + 2, 9, 9, C.outline);
   rect(ctx, x + 31, wy + 3, 7, 8, C.steel);
@@ -208,7 +210,7 @@ export function drawBuilding(ctx: Ctx, x: number, y: number, lot: Lot, joins: Jo
   if (!joins.down) {
     // South of the road we always see backs. North of it, only the street
     // row is a shop front; a back-row lot shows a plain side wall.
-    if (!north) drawBackWall(ctx, x, y, joins);
+    if (!north) drawBackWall(ctx, x, y, joins, lot.kind === 'kitchen');
     else if (lot.row === 1) drawFrontWall(ctx, x, y, joins, owner.player ? C.alarmRed : owner.roof);
     else drawPlainWall(ctx, x, y, joins);
   }
