@@ -19,6 +19,9 @@ import { Clock, CLOSE } from './game/clock';
 import { DayStats } from './game/stats';
 import { SummaryScene } from './scenes/summary';
 import { StreetLife } from './street/life';
+import { Game } from './sim/game';
+import { StaffScene } from './scenes/staff';
+import { SECONDS_PER_MINUTE } from './game/clock';
 import { applyWash, lightAt } from './game/lighting';
 import { VIEW_W, VIEW_H } from './engine/screen';
 import { HUD_H } from './ui/hud';
@@ -31,6 +34,8 @@ const street = new Street();
 const purse: Wallet = { money: 0 };
 const clock = new Clock();
 const stats = new DayStats();
+// Rivals, hired chefs, and your branches while you're away.
+const game = new Game(street, purse, stats);
 // Cars and pedestrians, kept between street visits.
 const streetLife = new StreetLife(STREET_GEO);
 
@@ -88,6 +93,8 @@ function openStreet() {
       enterBranch,
       clock,
       streetLife,
+      game,
+      () => go(new StaffScene(game, street, purse, ui, openStreet)),
     ),
   );
 }
@@ -114,10 +121,13 @@ if (import.meta.env.DEV) {
 let summary: SummaryScene | null = null;
 function closeUp() {
   branches.forEach((w) => w.closeForTheDay());
+  stats.wages = game.payWages();
+  game.lifetime.addDay(stats);
   summary = new SummaryScene(ui, clock.day, stats, () => {
     summary = null;
     clock.nextDay();
     stats.reset();
+    game.newDay();
     go(active);
   });
   go(summary);
@@ -134,6 +144,7 @@ startLoop(
       return;
     }
     clock.update(dt * timeSpeed);
+    game.tick((dt * timeSpeed) / SECONDS_PER_MINUTE, active.side);
     if (clock.closed) return closeUp();
 
     active.kitchen.update(dt);

@@ -45,10 +45,11 @@ const BUILT: { col: number; row: number; owner: Owner; kind: BlockKind }[] = [
   { col: 0, row: 1, owner: rival('pollos'), kind: 'messhall' },
   { col: 3, row: 0, owner: PLAYER, kind: 'kitchen' },
   { col: 3, row: 1, owner: PLAYER, kind: 'messhall' },
-  { col: 1, row: 2, owner: rival('tacos'), kind: 'messhall' },
-  { col: 1, row: 3, owner: rival('tacos'), kind: 'kitchen' },
-  { col: 4, row: 2, owner: rival('dogs'), kind: 'messhall' },
-  { col: 4, row: 3, owner: rival('dogs'), kind: 'kitchen' },
+  // South side: one rival at each end.
+  { col: 0, row: 2, owner: rival('tacos'), kind: 'messhall' },
+  { col: 0, row: 3, owner: rival('tacos'), kind: 'kitchen' },
+  { col: 6, row: 2, owner: rival('dogs'), kind: 'messhall' },
+  { col: 6, row: 3, owner: rival('dogs'), kind: 'kitchen' },
 ];
 
 export function makeLots(): Lot[] {

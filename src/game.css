@@ -383,3 +383,236 @@ canvas {
   font-size: calc(var(--px) * 7);
   border-bottom: calc(var(--px) * 0.5) dashed #c9b896;
 }
+
+/* ---------- Staff ---------- */
+
+.staff-panel {
+  top: calc(var(--px) * 26);
+  left: 50%;
+  translate: -50% 0;
+  width: calc(var(--px) * 168);
+  max-height: calc(var(--px) * 288);
+  overflow-y: auto;
+  padding: calc(var(--px) * 5);
+  text-align: center;
+  background: #fff8e7;
+  border: calc(var(--px) * 1) solid #3b2a20;
+  border-radius: calc(var(--px) * 4);
+  box-shadow: 0 calc(var(--px) * 2) 0 #3b2a20;
+}
+
+.staff-rooms {
+  display: flex;
+  gap: calc(var(--px) * 8);
+  justify-content: center;
+  margin-top: calc(var(--px) * 3);
+  font-size: calc(var(--px) * 6);
+  font-weight: 700;
+}
+
+.staff-list {
+  margin-top: calc(var(--px) * 4);
+  text-align: left;
+}
+
+.staff-empty {
+  padding: calc(var(--px) * 4) 0;
+  font-size: calc(var(--px) * 6);
+  text-align: center;
+  opacity: 0.7;
+}
+
+.staff-row {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: calc(var(--px) * 2);
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(var(--px) * 2) 0;
+  border-bottom: calc(var(--px) * 0.5) dashed #c9b896;
+}
+
+.staff-name {
+  font-size: calc(var(--px) * 7);
+  font-weight: 700;
+}
+
+/* Pixel-art icons (chef, stars) rendered crisp. */
+.pixel-icon {
+  display: block;
+  image-rendering: pixelated;
+}
+
+.pixel-stars {
+  display: flex;
+  gap: calc(var(--px) * 1);
+}
+
+.staff-who {
+  display: flex;
+  gap: calc(var(--px) * 3);
+  align-items: center;
+}
+
+.staff-label {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--px) * 1);
+}
+
+.staff-stars .pixel-stars {
+  justify-content: center;
+}
+
+.staff-btns {
+  display: flex;
+  gap: calc(var(--px) * 2);
+}
+
+.ui-btn.btn-chip {
+  position: static;
+  padding: calc(var(--px) * 1) calc(var(--px) * 3);
+  font-size: calc(var(--px) * 6);
+  box-shadow: 0 calc(var(--px) * 1) 0 #3b2a20;
+}
+
+.ui-btn.btn-chip.on {
+  color: #fff8e7;
+  background: #6e4528;
+}
+
+.ui-btn.btn-fire {
+  background: #ffc9c2;
+}
+
+.staff-hire-title {
+  margin-top: calc(var(--px) * 6);
+  font-size: calc(var(--px) * 8);
+  font-weight: 700;
+}
+
+.staff-hire {
+  display: flex;
+  gap: calc(var(--px) * 3);
+  margin-top: calc(var(--px) * 3);
+}
+
+.staff-card {
+  flex: 1;
+  padding: calc(var(--px) * 3) calc(var(--px) * 1);
+  background: #f3e3c3;
+  border: calc(var(--px) * 0.5) solid #c9b896;
+  border-radius: calc(var(--px) * 3);
+}
+
+.staff-stars {
+  font-size: calc(var(--px) * 8);
+  color: #d9a520;
+}
+
+.staff-info {
+  font-size: calc(var(--px) * 5);
+}
+
+.staff-card .ui-btn {
+  position: static;
+  margin-top: calc(var(--px) * 3);
+  padding: calc(var(--px) * 1) calc(var(--px) * 3);
+  font-size: calc(var(--px) * 6);
+}
+
+.rival-panel {
+  top: calc(var(--px) * 100);
+  width: calc(var(--px) * 164);
+}
+
+.rival-stats {
+  margin-top: calc(var(--px) * 4);
+  text-align: left;
+}
+
+.rival-stats .summary-row i {
+  width: calc(var(--px) * 38);
+  font-style: normal;
+  text-align: right;
+  opacity: 0.7;
+}
+
+.rival-msg {
+  margin-top: calc(var(--px) * 4);
+  font-size: calc(var(--px) * 7);
+  font-weight: 700;
+  color: #9c3f2c;
+}
+
+.offer-input {
+  width: calc(var(--px) * 56);
+  padding: calc(var(--px) * 2) calc(var(--px) * 3);
+  font: inherit;
+  font-size: calc(var(--px) * 7);
+  border: calc(var(--px) * 1) solid #3b2a20;
+  border-radius: calc(var(--px) * 3);
+  pointer-events: auto;
+}
+
+.chompr {
+  display: flex;
+  gap: calc(var(--px) * 3);
+  align-items: center;
+  justify-content: center;
+  margin-top: calc(var(--px) * 2);
+  font-size: calc(var(--px) * 7);
+  font-weight: 700;
+}
+
+/* chompr: lowercase red wordmark + pixel burst (a wink at review apps, not a copy). */
+.chompr-logo {
+  display: inline-flex;
+  gap: calc(var(--px) * 1);
+  align-items: center;
+}
+
+.chompr-word {
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #d32323;
+}
+
+.rival-crew {
+  display: flex;
+  gap: calc(var(--px) * 6);
+  justify-content: center;
+  margin-top: calc(var(--px) * 3);
+}
+
+.rival-chef {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--px) * 1);
+  align-items: center;
+}
+
+.mystats-panel {
+  top: calc(var(--px) * 40);
+}
+
+.mystats-title {
+  margin-top: calc(var(--px) * 5);
+  font-size: calc(var(--px) * 8);
+  font-weight: 700;
+  text-align: left;
+}
+
+.btn-mystats {
+  bottom: calc(var(--px) * 5);
+  left: calc(var(--px) * 44);
+  padding: calc(var(--px) * 1) calc(var(--px) * 5);
+  font-size: calc(var(--px) * 7);
+}
+
+.btn-staff {
+  bottom: calc(var(--px) * 5);
+  left: calc(var(--px) * 4);
+  padding: calc(var(--px) * 1) calc(var(--px) * 5);
+  font-size: calc(var(--px) * 7);
+}

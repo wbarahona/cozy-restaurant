@@ -11,6 +11,9 @@ import { chimneyAt, drawBuilding, drawEmptyLot, drawGround, drawRoad, LOT, type 
 import { StreetLife, drawDrains, drawLamps, drawLampGlow, type RoadGeo } from '../street/life';
 import { applyWash, glow, lightAt, windowLightAt } from '../game/lighting';
 import type { Clock } from '../game/clock';
+import type { Game } from '../sim/game';
+import { rating } from '../sim/business';
+import { chefIcon, chomprLogo, ratingStars, starIcons } from '../ui/icons';
 import { facesStreetDown } from '../street/layout';
 
 const MARGIN_X = 12;
@@ -43,6 +46,8 @@ export class StreetScene implements Scene {
   private readonly geo = STREET_GEO;
   /** Cars and pedestrians. Kept between visits so the street doesn't reset. */
   private readonly life: StreetLife;
+  private readonly game: Game;
+  private readonly openStaff: () => void;
   private readonly press = new TapOrDrag<{ x: number; scroll: number }>();
   private dragFrom: { x: number; scroll: number } | null = null;
   private scroll: number;
@@ -62,7 +67,11 @@ export class StreetScene implements Scene {
     enterBranch: (side: Side) => void,
     clock: Clock,
     life: StreetLife,
+    game: Game,
+    openStaff: () => void,
   ) {
+    this.game = game;
+    this.openStaff = openStaff;
     this.clock = clock;
     this.life = life;
     this.purse = purse;
@@ -83,6 +92,8 @@ export class StreetScene implements Scene {
 
   enter() {
     this.ui.text('hint hint-center', 'Tap an empty lot to buy · tap your place to go in', undefined, 279);
+    this.ui.button('Staff', 'btn-staff', () => this.openStaff());
+    this.ui.button('My stats', 'btn-mystats', () => this.openMyStats());
     if (import.meta.env.DEV) {
       // Test money, only when running `npm run dev`.
       this.ui.button('+$1000', 'btn-dev-money', () => {
@@ -146,6 +157,154 @@ export class StreetScene implements Scene {
     }
     this.offer = result;
     this.refreshPanel();
+  }
+
+  // ---------- Your stats ----------
+
+  private openMyStats() {
+    this.closeOffer();
+    const p = this.ui.panel('buy-panel mystats-panel');
+    this.panel = p;
+    const today = this.game.stats;
+    const all = this.game.lifetime;
+    const title = (t: string) => {
+      const d = document.createElement('div');
+      d.className = 'mystats-title';
+      d.textContent = t;
+      p.append(d);
+    };
+    const rows = (list: [string, string][]) => {
+      const box = document.createElement('div');
+      box.className = 'rival-stats';
+      for (const [k, v] of list) {
+        const row = document.createElement('div');
+        row.className = 'summary-row';
+        row.innerHTML = '<span></span><b></b>';
+        row.children[0].textContent = k;
+        row.children[1].textContent = v;
+        box.append(row);
+      }
+      p.append(box);
+    };
+    title(`Today · day ${this.clock.day}`);
+    rows([
+      ['Customers', `${today.served}`],
+      ['Earned', `$${today.earned}`],
+      ['Tips', `$${today.tips}`],
+      ['Chompr rating', today.reviews ? today.rating.toFixed(1) + ' ★' : '–'],
+      ['Burnt · grumpy', `${today.burnt} · ${today.grumpy}`],
+      ['Wages due tonight', `$${this.game.wages}`],
+    ]);
+    title(`All time · ${all.days} day${all.days === 1 ? '' : 's'} closed`);
+    rows([
+      ['Customers', `${all.served + today.served}`],
+      ['Earned', `$${all.earned + today.earned}`],
+      ['Wages paid', `$${all.wages}`],
+      ['Best day profit', `$${all.bestDay}`],
+      ['Chompr rating', all.reviews + today.reviews ? ((all.reviewStars + today.reviewStars) / (all.reviews + today.reviews)).toFixed(1) + ' ★' : '–'],
+      ['Chefs · lots', `${this.game.chefs.length} · ${this.street.lots.filter((l) => l.owner?.player).length}`],
+    ]);
+    const actions = document.createElement('div');
+    actions.className = 'buy-row';
+    p.append(actions);
+    this.ui.button('Close', 'btn-cancel', () => this.closeOffer(), actions);
+  }
+
+  // ---------- Rivals: stats and buyouts ----------
+
+  /** A rival's numbers next to yours, and (if your building touches theirs) an offer box. */
+  private openRival(id: string, message = '') {
+    this.closeOffer();
+    const r = this.game.rival(id);
+    const owner = this.street.lots.find((l) => l.owner?.id === id)?.owner;
+    if (!r || !owner) return;
+    const p = this.ui.panel('buy-panel rival-panel');
+    this.panel = p;
+    const add = (cls: string, text: string) => {
+      const d = document.createElement('div');
+      d.className = cls;
+      d.textContent = text;
+      p.append(d);
+      return d;
+    };
+    add('buy-title', owner.name);
+    // Chompr: the street's (totally original) restaurant review app.
+    const score = rating(r.chefs);
+    const review = add('chompr', '');
+    const brand = chomprLogo();
+    const num = document.createElement('span');
+    num.textContent = score.toFixed(1);
+    review.append(brand, ratingStars(score), num);
+    // Their kitchen crew: a chef icon with pixel stars under each one.
+    const crew = add('rival-crew', '');
+    for (const tier of r.chefs) {
+      const c = document.createElement('div');
+      c.className = 'rival-chef';
+      c.append(chefIcon(), starIcons(tier));
+      crew.append(c);
+    }
+    const table = add('rival-stats', '');
+    for (const [k, theirs, yours] of [
+      ['Customers today', `${r.sim.today.customers}`, `${this.game.branchSims.north.today.customers + this.game.branchSims.south.today.customers}`],
+      ['Earned today', `$${r.sim.today.earned}`, `$${this.game.yourToday}`],
+    ]) {
+      const row = document.createElement('div');
+      row.className = 'summary-row';
+      row.innerHTML = '<span></span><b></b><i></i>';
+      row.children[0].textContent = k;
+      row.children[1].textContent = theirs;
+      row.children[2].textContent = `you ${yours}`;
+      table.append(row);
+    }
+    if (message) add('rival-msg', message);
+
+    const actions = document.createElement('div');
+    actions.className = 'buy-row';
+    p.append(actions);
+    if (this.game.canBuyOut(id)) {
+      const input = document.createElement('input');
+      input.className = 'offer-input';
+      input.type = 'number';
+      input.inputMode = 'numeric';
+      input.min = '0';
+      input.step = '50';
+      input.placeholder = 'Your offer $';
+      input.addEventListener('pointerdown', (e) => e.stopPropagation());
+      actions.append(input);
+      this.ui.button('Offer', 'btn-buy', () => this.makeOffer(id, Number(input.value) || 0), actions);
+    } else {
+      add('buy-sub', 'Grow your place next to theirs to make an offer');
+    }
+    this.ui.button('Close', 'btn-cancel', () => this.closeOffer(), actions);
+  }
+
+  private makeOffer(id: string, amount: number) {
+    const r = this.game.rival(id);
+    if (!r) return;
+    if (amount > this.purse.money) return this.openRival(id, `You only have $${this.purse.money}`);
+    const reply = this.game.consider(r, amount, this.clock.day);
+    if (reply.answer === 'yes') return this.completeBuyout(id, amount);
+    if (reply.answer === 'sulking') return this.openRival(id, "They won't talk to you until tomorrow.");
+    if (reply.answer === 'no') return this.openRival(id, 'Insulted! They refuse to talk until tomorrow.');
+    // Counter-offer: accept it or walk away.
+    this.openRival(id, `"Not enough. We'd sell for $${reply.amount}."`);
+    const row = this.panel?.querySelector('.buy-row');
+    if (row && reply.amount) {
+      const b = this.ui.button(`Accept $${reply.amount}`, 'btn-buy', () => this.completeBuyout(id, reply.amount!), row as HTMLElement);
+      b.disabled = this.purse.money < reply.amount;
+      row.prepend(b);
+    }
+  }
+
+  private completeBuyout(id: string, price: number) {
+    const r = this.game.rival(id);
+    if (!r || !this.game.buyOut(r, price)) return;
+    this.closeOffer();
+    this.onPurchase();
+    this.buildLabels();
+    this.updateDoors();
+    this.ui.hud.bumpMoney();
+    this.ui.toast('Deal! Their place is yours now');
   }
 
   private closeOffer() {
@@ -252,10 +411,8 @@ export class StreetScene implements Scene {
     const lot = this.lotAt(x, y);
     if (!lot) return this.closeOffer();
     if (lot.owner?.player) this.enterBranch(sideOf(lot.row));
-    else if (lot.owner) {
-      this.closeOffer();
-      this.ui.toast(`${lot.owner.name} · a rival restaurant`);
-    } else this.openOffer(lot);
+    else if (lot.owner) this.openRival(lot.owner.id);
+    else this.openOffer(lot);
   }
 
   // ---------- Loop ----------

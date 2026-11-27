@@ -3,6 +3,7 @@ import { VIEW_W, VIEW_H } from '../engine/screen';
 import type { UI } from '../ui/ui';
 import type { DayStats } from '../game/stats';
 import { C, rect } from '../kitchen/draw';
+import { chomprLogo, ratingStars } from '../ui/icons';
 
 /** Closing time: a quiet night view and the day's numbers. */
 export class SummaryScene implements Scene {
@@ -28,6 +29,8 @@ export class SummaryScene implements Scene {
       ['Tips (included)', `$${s.tips}`],
       ['Burnt burgers', `${s.burnt}`],
       ['Left grumpy', `${s.grumpy}`],
+      ['Staff wages', `-$${s.wages}`],
+      ['Profit', `$${s.earned - s.wages}`],
     ];
     panel.innerHTML = `<div class="summary-title">Day ${this.day} is over</div><div class="summary-sub">Closed at 10:00 PM · time to rest</div>`;
     const list = document.createElement('div');
@@ -40,6 +43,19 @@ export class SummaryScene implements Scene {
       row.children[1].textContent = v;
       list.append(row);
     }
+    // Your Chompr rating for the day.
+    const review = document.createElement('div');
+    review.className = 'summary-row chompr-row';
+    const label = document.createElement('span');
+    label.className = 'chompr';
+    label.append(chomprLogo(), 'rating');
+    const score = document.createElement('b');
+    score.className = 'chompr';
+    const num = document.createElement('span');
+    num.textContent = s.reviews ? s.rating.toFixed(1) : '–';
+    score.append(ratingStars(s.rating), num);
+    review.append(label, score);
+    list.prepend(review);
     panel.append(list);
     const actions = document.createElement('div');
     actions.className = 'buy-row';

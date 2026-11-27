@@ -185,6 +185,8 @@ export class WorldScene implements Scene {
     this.stats.earned += amount;
     this.stats.tips += p.tip;
     if (p.burnt) this.stats.burnt++;
+    // Chompr review: 5★ fast, 4★ OK, 3★ slow, 2★ burnt.
+    this.stats.review(p.burnt ? 2 : p.tip >= 5 ? 5 : p.tip >= 3 ? 4 : 3);
     if (this.visible) {
       this.ui.floatText([`+$${amount}`, note], this.offsetX + c.seat.x * TILE + 8, this.offsetY + c.seat.y * TILE - 22);
       this.ui.hud.bumpMoney();
@@ -293,7 +295,10 @@ export class WorldScene implements Scene {
       if (roomForOrder && free.length && door) {
         const c = new Customer(free[Math.floor(Math.random() * free.length)], door, this.collision, this.side === 'north' ? 'down' : 'up');
         c.onPay = (p) => this.pay(c, p);
-        c.onGrumpy = () => this.stats.grumpy++;
+        c.onGrumpy = () => {
+          this.stats.grumpy++;
+          this.stats.review(1); // left without food: 1★
+        };
         this.collision.add(c.walker);
         this.customers.push(c);
         const [min, max] = ARRIVAL_EVERY;

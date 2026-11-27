@@ -48,6 +48,9 @@ export class Street {
       const back = this.lot(lot.col, backRow(north))!;
       const front = this.lot(lot.col, streetRow(north))!;
       if (back.owner || front.owner) return { error: 'Across the street you need 2 empty lots in one column' };
+      // Keep at least one empty lot between your new branch and any rival.
+      const tooClose = this.lots.some((l) => l.owner && !l.owner.player && isNorth(l.row) === north && Math.abs(l.col - lot.col) < 2);
+      if (tooClose) return { error: 'Leave at least one empty lot next to a rival' };
       return { kind: 'pair', lots: [back, front], price: PAIR_PRICE };
     }
 
