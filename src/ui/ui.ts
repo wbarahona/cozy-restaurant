@@ -22,7 +22,7 @@ export class UI {
     this.layer.replaceChildren();
   }
 
-  button(label: string, className: string, onClick: () => void): HTMLButtonElement {
+  button(label: string, className: string, onClick: () => void, parent: HTMLElement = this.layer): HTMLButtonElement {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = `ui-btn ${className}`;
@@ -33,8 +33,17 @@ export class UI {
       e.stopPropagation();
       onClick();
     });
-    this.layer.append(b);
+    parent.append(b);
     return b;
+  }
+
+  /** A box that swallows taps (so they don't reach the game behind it). */
+  panel(className: string): HTMLDivElement {
+    const d = document.createElement('div');
+    d.className = `ui-panel ${className}`;
+    d.addEventListener('pointerdown', (e) => e.stopPropagation());
+    this.layer.append(d);
+    return d;
   }
 
   text(className: string, content = '', x?: number, y?: number): HTMLDivElement {

@@ -1,0 +1,280 @@
+import type { Scene } from '../engine/scene';
+import { VIEW_W, VIEW_H } from '../engine/screen';
+import { gp, setText, type UI } from '../ui/ui';
+import { pattyBurnt, type Kitchen } from '../kitchen/model';
+import { C, drawArrow, drawCoin, rect, Smoke } from '../kitchen/draw';
+import { TapOrDrag } from '../kitchen/drag';
+import { COLUMNS, STREET_NAME, type BlockKind, type Lot } from '../street/layout';
+import type { Offer, Street } from '../street/model';
+import { chimneyAt, drawBuilding, drawEmptyLot, drawGround, drawRoad, LOT, type Joins } from '../street/draw';
+import { HEADER_H } from './closeup';
+
+const MARGIN_X = 12;
+const WORLD_W = MARGIN_X * 2 + COLUMNS * LOT;
+const MAX_SCROLL = WORLD_W - VIEW_W;
+const TOP = 36; // y of the first row of lots
+const ROAD_H = 44;
+/** y of each lot row: two rows north of the road, two south. */
+const ROW_Y = [TOP, TOP + LOT, TOP + LOT * 2 + ROAD_H, TOP + LOT * 3 + ROAD_H];
+const ROAD_Y = TOP + LOT * 2;
+const KIND_NAME: Record<BlockKind, string> = { kitchen: 'Kitchen', messhall: 'Dining hall' };
+
+/** Bird's-eye view of the street. Drag to scroll, tap lots to buy, tap your place to go in. */
+export class StreetScene implements Scene {
+  private readonly kitchen: Kitchen;
+  private readonly street: Street;
+  private readonly ui: UI;
+  private readonly close: () => void;
+  private readonly smoke = new Smoke();
+  private readonly press = new TapOrDrag<{ x: number; scroll: number }>();
+  private dragFrom: { x: number; scroll: number } | null = null;
+  private scroll: number;
+  private time = 0;
+  private labels: { el: HTMLDivElement; worldX: number }[] = [];
+  private placedFor = NaN;
+  private wallet!: HTMLDivElement;
+  private offer: Offer | null = null;
+  private panel: HTMLDivElement | null = null;
+
+  constructor(kitchen: Kitchen, street: Street, ui: UI, close: () => void) {
+    this.kitchen = kitchen;
+    this.street = street;
+    this.ui = ui;
+    this.close = close;
+    // Start centered on the player's restaurant.
+    const mine = street.lots.find((l) => l.owner?.player)!;
+    this.scroll = this.clampScroll(MARGIN_X + mine.col * LOT + LOT / 2 - VIEW_W / 2);
+  }
+
+  enter() {
+    this.ui.text('title', STREET_NAME);
+    this.ui.button('×', 'btn-close', this.close);
+    this.ui.text('hint hint-center', 'Tap an empty lot to buy · tap your place to go in', undefined, 279);
+    this.wallet = this.ui.text('wallet street-wallet', '');
+    if (import.meta.env.DEV) {
+      // Test money, only when running `npm run dev`.
+      this.ui.button('+$1000', 'btn-dev-money', () => {
+        this.kitchen.money += 1000;
+        this.ui.bump(this.wallet);
+        this.refreshPanel();
+      });
+    }
+    this.buildLabels();
+  }
+
+  // ---------- Labels ----------
+
+  /** One name sign per restaurant (per side of the street), over its dining halls. */
+  private buildLabels() {
+    for (const { el } of this.labels) el.remove();
+    this.labels = [];
+    this.placedFor = NaN;
+
+    const groups = new Map<string, Lot[]>();
+    for (const l of this.street.lots) {
+      if (!l.owner || l.kind !== 'messhall') continue;
+      const key = `${l.owner.id}:${l.row < 2 ? 'n' : 's'}`;
+      groups.set(key, [...(groups.get(key) ?? []), l]);
+    }
+    for (const all of groups.values()) {
+      // Sign goes over the street-row dining halls (the shop fronts).
+      const front = all.filter((l) => l.row === 1 || l.row === 2);
+      const halls = front.length ? front : all;
+      const owner = halls[0].owner!;
+      const centre = halls.reduce((sum, l) => sum + this.lotX(l) + LOT / 2, 0) / halls.length;
+      const top = Math.min(...halls.map((l) => ROW_Y[l.row]));
+      const north = halls[0].row < 2;
+      const el = this.ui.text('lot-label', owner.player ? 'Your place' : owner.name);
+      el.style.top = gp(top + (north ? 14 : 22));
+      this.labels.push({ el, worldX: centre });
+    }
+    this.labels.push({
+      // In the upper lane, clear of the dashed centre line.
+      el: this.ui.text('street-label', STREET_NAME.toUpperCase(), undefined, ROAD_Y + 8),
+      worldX: WORLD_W / 2,
+    });
+  }
+
+  // ---------- Buying ----------
+
+  private openOffer(lot: Lot) {
+    const result = this.street.offer(lot);
+    if ('error' in result) {
+      this.closeOffer();
+      this.ui.toast(result.error);
+      return;
+    }
+    this.offer = result;
+    this.refreshPanel();
+  }
+
+  private closeOffer() {
+    this.offer = null;
+    this.panel?.remove();
+    this.panel = null;
+  }
+
+  /** (Re)build the buy panel for the current offer. */
+  private refreshPanel() {
+    this.panel?.remove();
+    this.panel = null;
+    const offer = this.offer;
+    if (!offer) return;
+
+    const panel = this.ui.panel('buy-panel');
+    this.panel = panel;
+    const title = document.createElement('div');
+    title.className = 'buy-title';
+    title.textContent = offer.kind === 'pair' ? `New branch · $${offer.price}` : `Empty lot · $${offer.price}`;
+    const sub = document.createElement('div');
+    sub.className = 'buy-sub';
+    const short = offer.price - this.kitchen.money;
+    sub.textContent =
+      short > 0
+        ? `You need $${short} more`
+        : offer.kind === 'pair'
+          ? 'Kitchen behind, dining hall on the street'
+          : offer.options.length > 1
+            ? 'What should it be?'
+            : `Only a ${KIND_NAME[offer.options[0]].toLowerCase()} fits here`;
+    panel.append(title, sub);
+
+    const row = document.createElement('div');
+    row.className = 'buy-row';
+    panel.append(row);
+    const choices: (BlockKind | undefined)[] = offer.kind === 'pair' ? [undefined] : offer.options;
+    for (const kind of choices) {
+      const label = kind ? KIND_NAME[kind] : 'Buy both';
+      const b = this.ui.button(label, 'btn-buy', () => this.purchase(kind), row);
+      b.disabled = short > 0;
+    }
+    this.ui.button('Cancel', 'btn-cancel', () => this.closeOffer(), row);
+  }
+
+  private purchase(kind?: BlockKind) {
+    const offer = this.offer;
+    if (!offer || this.kitchen.money < offer.price) return;
+    this.kitchen.money -= offer.price;
+    this.street.buy(offer, kind);
+    this.closeOffer();
+    this.buildLabels();
+    this.ui.bump(this.wallet);
+    this.ui.toast('Bought! Your restaurant grows');
+  }
+
+  // ---------- Geometry ----------
+
+  private clampScroll(s: number) {
+    return Math.max(0, Math.min(MAX_SCROLL, s));
+  }
+
+  private lotX(lot: Lot) {
+    return MARGIN_X + lot.col * LOT;
+  }
+
+  private lotAt(x: number, y: number): Lot | undefined {
+    const col = Math.floor((x + this.scroll - MARGIN_X) / LOT);
+    const row = ROW_Y.findIndex((ry) => y >= ry && y < ry + LOT);
+    return this.street.lot(col, row);
+  }
+
+  /** Same-owner neighbours share a roof. Rows only join on the same side of the road. */
+  private joinsOf(lot: Lot): Joins {
+    const same = (col: number, row: number) => this.street.lot(col, row)?.owner?.id === lot.owner?.id;
+    const north = lot.row < 2;
+    const minRow = north ? 0 : 2;
+    const maxRow = north ? 1 : 3;
+    return {
+      up: lot.row > minRow && same(lot.col, lot.row - 1),
+      down: lot.row < maxRow && same(lot.col, lot.row + 1),
+      left: same(lot.col - 1, lot.row),
+      right: same(lot.col + 1, lot.row),
+    };
+  }
+
+  // ---------- Input: drag to scroll, tap a lot ----------
+
+  down(x: number) {
+    this.press.press(x, 0, { x, scroll: this.scroll });
+  }
+
+  move(x: number) {
+    const started = this.press.dragged(x, 0);
+    if (started) this.dragFrom = started;
+    if (this.dragFrom) this.scroll = this.clampScroll(this.dragFrom.scroll - (x - this.dragFrom.x));
+  }
+
+  up(x: number, y: number) {
+    this.dragFrom = null;
+    if (!this.press.tapped()) return;
+    const lot = this.lotAt(x, y);
+    if (!lot) return this.closeOffer();
+    if (lot.owner?.player) this.close();
+    else if (lot.owner) {
+      this.closeOffer();
+      this.ui.toast(`${lot.owner.name} · a rival restaurant`);
+    } else this.openOffer(lot);
+  }
+
+  // ---------- Loop ----------
+
+  update(dt: number) {
+    this.time += dt;
+    setText(this.wallet, `$${this.kitchen.money}`);
+
+    // Rivals are always busy; your chimneys smoke only while you cook.
+    const cooking = [...this.kitchen.stoves.values()].flatMap((s) => s.burners).filter((b) => b.patty);
+    const burning = cooking.some((b) => pattyBurnt(b.patty!));
+    for (const lot of this.street.lots) {
+      if (lot.kind !== 'kitchen' || !lot.owner) continue;
+      const c = chimneyAt(lot, this.lotX(lot), ROW_Y[lot.row]);
+      if (!lot.owner.player) this.smoke.spray(dt, 1.5, c.x, c.y, false);
+      else if (cooking.length) this.smoke.spray(dt, burning ? 8 : 2 + cooking.length, c.x, c.y, burning);
+    }
+    this.smoke.update(dt);
+
+    if (this.scroll !== this.placedFor) {
+      this.placedFor = this.scroll;
+      for (const { el, worldX } of this.labels) el.style.left = gp(worldX - this.scroll);
+    }
+  }
+
+  render(ctx: CanvasRenderingContext2D) {
+    drawGround(ctx, VIEW_W, VIEW_H);
+    drawRoad(ctx, ROAD_Y, ROAD_H, VIEW_W, this.scroll);
+
+    ctx.save();
+    ctx.translate(-Math.round(this.scroll), 0);
+    for (const lot of this.street.lots) {
+      const x = this.lotX(lot);
+      const y = ROW_Y[lot.row];
+      if (lot.owner) drawBuilding(ctx, x, y, lot, this.joinsOf(lot));
+      else drawEmptyLot(ctx, x, y);
+    }
+    this.smoke.draw(ctx);
+
+    // Blinking outline on the lot(s) being offered.
+    if (this.offer && Math.floor(this.time * 3) % 2 === 0) {
+      const lots = this.offer.kind === 'pair' ? this.offer.lots : [this.offer.lot];
+      for (const l of lots) {
+        const x = this.lotX(l);
+        const y = ROW_Y[l.row];
+        ctx.strokeStyle = '#ffd75e';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x + 1, y + 1, LOT - 2, LOT - 2);
+      }
+    }
+
+    // Bouncing marker over your first place.
+    const mine = this.street.lots.find((l) => l.owner?.player && l.kind === 'kitchen')!;
+    drawArrow(ctx, this.lotX(mine) + LOT / 2, ROW_Y[mine.row] - 2 + Math.round(Math.abs(Math.sin(this.time * 4)) * 3));
+    ctx.restore();
+
+    // Header bar on top, wallet strip at the bottom.
+    rect(ctx, 0, 0, VIEW_W, HEADER_H, C.woodDark);
+    rect(ctx, 0, HEADER_H, VIEW_W, 1, C.outline);
+    rect(ctx, 0, VIEW_H - 24, VIEW_W, 24, C.woodDark);
+    rect(ctx, 0, VIEW_H - 25, VIEW_W, 1, C.outline);
+    drawCoin(ctx, 10, VIEW_H - 12);
+  }
+}

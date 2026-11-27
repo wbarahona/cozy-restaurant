@@ -14,6 +14,8 @@ import { Kitchen } from './kitchen/model';
 import { WorldScene } from './scenes/world';
 import { StoveScene } from './scenes/stove';
 import { CounterScene } from './scenes/counter';
+import { StreetScene } from './scenes/street';
+import { Street } from './street/model';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const { canvas, ctx, ui: uiRoot } = createScreen(app);
@@ -21,6 +23,7 @@ const ui = new UI(uiRoot);
 
 const map = new TileMap(restaurant);
 const kitchen = new Kitchen(map);
+const street = new Street();
 
 let scene: Scene;
 function go(next: Scene) {
@@ -34,6 +37,7 @@ const backToWorld = () => go(world);
 const world: WorldScene = new WorldScene(map, kitchen, ui, {
   openStove: (stove) => go(new StoveScene(kitchen, stove, ui, backToWorld)),
   openCounter: (counter) => go(new CounterScene(kitchen, counter, ui, backToWorld)),
+  openStreet: () => go(new StreetScene(kitchen, street, ui, backToWorld)),
 });
 go(world);
 

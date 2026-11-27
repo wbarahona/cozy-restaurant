@@ -28,6 +28,7 @@ const BURGER: ['bottomBun', 'patty', 'cheese', 'lettuce', 'topBun'] = ['bottomBu
 export interface WorldActions {
   openStove(stove: Stove): void;
   openCounter(counter: Counter): void;
+  openStreet(): void;
 }
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
@@ -81,6 +82,7 @@ export class WorldScene implements Scene {
 
   enter() {
     this.visible = true;
+    this.ui.button('Street', 'btn-street', () => this.actions.openStreet());
     this.wallet = this.ui.text('wallet', `$${this.kitchen.money}`);
   }
 
