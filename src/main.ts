@@ -21,6 +21,7 @@ import { SummaryScene } from './scenes/summary';
 import { StreetLife } from './street/life';
 import { Game } from './sim/game';
 import { StaffScene } from './scenes/staff';
+import { load, save, type GameState } from './game/save';
 import { SECONDS_PER_MINUTE } from './game/clock';
 import { applyWash, lightAt } from './game/lighting';
 import { VIEW_W, VIEW_H } from './engine/screen';
@@ -38,6 +39,14 @@ const stats = new DayStats();
 const game = new Game(street, purse, stats);
 // Cars and pedestrians, kept between street visits.
 const streetLife = new StreetLife(STREET_GEO);
+
+// Pick up where you left off (if there's a save), and keep saving as you play.
+const state: GameState = { street, purse, clock, stats, game };
+load(state);
+setInterval(() => !summary && save(state), 10_000);
+// Phones may close the tab at any time: save when it's hidden or closed.
+document.addEventListener('visibilitychange', () => document.hidden && !summary && save(state));
+window.addEventListener('pagehide', () => !summary && save(state));
 
 let scene: Scene;
 function go(next: Scene) {
@@ -123,6 +132,8 @@ function closeUp() {
   branches.forEach((w) => w.closeForTheDay());
   stats.wages = game.payWages();
   game.lifetime.addDay(stats);
+  // Saved as tomorrow morning, so a reload during the summary doesn't pay wages twice.
+  save(state, true);
   summary = new SummaryScene(ui, clock.day, stats, () => {
     summary = null;
     clock.nextDay();

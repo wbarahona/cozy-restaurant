@@ -27,7 +27,8 @@ export class Game {
   readonly lifetime = new LifetimeStats();
   /** Your branches' simulated kitchens (used only while you're elsewhere). */
   readonly branchSims: Record<Side, SimKitchen> = { north: new SimKitchen(), south: new SimKitchen() };
-  private nextId = 1;
+  /** Next chef id (saved with the game). */
+  nextId = 1;
   private readonly street: Street;
   private readonly purse: Wallet;
   /** Today so far (all branches). */

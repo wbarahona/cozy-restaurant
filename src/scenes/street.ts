@@ -14,6 +14,7 @@ import type { Clock } from '../game/clock';
 import type { Game } from '../sim/game';
 import { rating } from '../sim/business';
 import { chefIcon, chomprLogo, ratingStars, starIcons } from '../ui/icons';
+import { resetGame } from '../game/save';
 import { facesStreetDown } from '../street/layout';
 
 const MARGIN_X = 12;
@@ -208,6 +209,12 @@ export class StreetScene implements Scene {
     actions.className = 'buy-row';
     p.append(actions);
     this.ui.button('Close', 'btn-cancel', () => this.closeOffer(), actions);
+    // Reset needs a second tap, so it can't happen by accident.
+    const reset = this.ui.button('Reset game', 'btn-chip btn-fire', () => {
+      if (reset.dataset.armed) return resetGame();
+      reset.dataset.armed = '1';
+      reset.textContent = 'Tap again to erase everything';
+    }, actions);
   }
 
   // ---------- Rivals: stats and buyouts ----------
