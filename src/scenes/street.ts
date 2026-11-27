@@ -52,6 +52,8 @@ export class StreetScene implements Scene {
   private readonly life: StreetLife;
   private readonly game: Game;
   private readonly openStaff: () => void;
+  /** Save and go back to the title screen. */
+  private readonly toMainMenu: () => void;
   private readonly press = new TapOrDrag<{ x: number; scroll: number }>();
   private dragFrom: { x: number; scroll: number } | null = null;
   private scroll: number;
@@ -73,7 +75,9 @@ export class StreetScene implements Scene {
     life: StreetLife,
     game: Game,
     openStaff: () => void,
+    toMainMenu: () => void,
   ) {
+    this.toMainMenu = toMainMenu;
     this.game = game;
     this.openStaff = openStaff;
     this.clock = clock;
@@ -236,6 +240,7 @@ export class StreetScene implements Scene {
       fx.textContent = `Efectos: ${sound.sfx ? 'sí' : 'no'}`;
     };
     soundLabels();
+    this.ui.button('Menú principal', 'btn-chip', () => this.toMainMenu(), actions);
     // Reset needs a second tap, so it can't happen by accident.
     const reset = this.ui.button('Empezar de cero', 'btn-chip btn-fire', () => {
       if (reset.dataset.armed) return resetGame();

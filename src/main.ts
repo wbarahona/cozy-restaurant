@@ -126,18 +126,32 @@ function openStreet() {
       streetLife,
       game,
       () => go(new StaffScene(game, street, purse, ui, openStreet)),
+      toMainMenu,
     ),
   );
 }
 
 // Title screen first; tapping it starts the game (and the music).
-let splash: SplashScene | null = new SplashScene(ui, game.restaurantName, () => {
-  splash = null;
-  ui.hud.show(true);
-  enterBranch('north');
-});
-ui.hud.show(false);
-go(splash);
+let splash: SplashScene | null = null;
+
+/** Show the title screen; the game is paused until you tap to continue. */
+function showSplash(onStart: () => void) {
+  splash = new SplashScene(ui, game.restaurantName, () => {
+    splash = null;
+    ui.hud.show(true);
+    onStart();
+  });
+  ui.hud.show(false);
+  go(splash);
+}
+
+/** Back to the title screen (saves first), then back to the branch you were in. */
+function toMainMenu() {
+  save(state);
+  showSplash(() => go(active));
+}
+
+showSplash(() => enterBranch('north'));
 
 listenPointer(app, canvas, () => scene, unlockAudio);
 
