@@ -47,6 +47,29 @@ export class UI {
     return d;
   }
 
+  /** Text that floats up from a game position and fades (e.g. "+$15"). */
+  floatText(lines: string[], x: number, y: number) {
+    const d = document.createElement('div');
+    d.className = 'ui-float';
+    d.style.left = gp(x);
+    d.style.top = gp(y);
+    lines.forEach((line, i) => {
+      const span = document.createElement('span');
+      span.textContent = line;
+      if (i > 0) span.className = 'ui-float-small';
+      d.append(span);
+    });
+    d.addEventListener('animationend', () => d.remove());
+    this.layer.append(d);
+  }
+
+  /** Restart a short CSS "bump" animation on an element. */
+  bump(el: HTMLElement) {
+    el.classList.remove('bump');
+    void el.offsetWidth; // reflow so the animation can replay
+    el.classList.add('bump');
+  }
+
   toast(message: string) {
     this.toastEl.textContent = message;
     this.toastEl.classList.add('show');

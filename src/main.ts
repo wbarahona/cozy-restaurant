@@ -24,6 +24,7 @@ const kitchen = new Kitchen(map);
 
 let scene: Scene;
 function go(next: Scene) {
+  scene?.leave?.();
   ui.clear();
   scene = next;
   next.enter?.();
@@ -38,7 +39,8 @@ go(world);
 
 listenPointer(app, canvas, () => scene, unlockAudio);
 
-// The kitchen keeps running whatever screen is open (patties keep cooking).
+// The whole restaurant keeps running whatever screen is open: patties keep
+// cooking, customers keep waiting and arriving while you're at the stove.
 let alarmCooldown = 0;
 startLoop(
   (dt) => {
@@ -49,7 +51,8 @@ startLoop(
       setTimeout(() => beep(1568), 120);
       alarmCooldown = 0.7;
     }
-    scene.update(dt);
+    world.update(dt);
+    if (scene !== world) scene.update(dt);
   },
   () => scene.render(ctx),
 );

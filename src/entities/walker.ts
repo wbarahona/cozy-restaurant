@@ -1,16 +1,27 @@
-import type { Dir, WalkFrames } from './chefSprites';
 import type { Pt, Route } from '../world/pathfind';
+
+export type Dir = 'down' | 'up' | 'left' | 'right';
+
+/** frames[dir] = [standing, step A, step B] */
+export type WalkFrames = Record<Dir, HTMLCanvasElement[]>;
 
 /** Seconds to walk one tile. */
 const STEP_TIME = 0.22;
 
 /** What the walker needs from the world to move around. */
 export interface Navigator {
-  route(self: Player, tap: Pt): Route | null;
-  canEnter(x: number, y: number, self: Player): boolean;
+  route(self: Walker, tap: Pt): Route | null;
+  canEnter(x: number, y: number, self: Walker): boolean;
 }
 
-function dirTo(from: Pt, to: Pt): Dir {
+const DELTA: Record<Dir, [number, number]> = {
+  down: [0, 1],
+  up: [0, -1],
+  left: [-1, 0],
+  right: [1, 0],
+};
+
+export function dirTo(from: Pt, to: Pt): Dir {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   if (Math.abs(dx) >= Math.abs(dy)) return dx > 0 ? 'right' : 'left';
@@ -22,7 +33,7 @@ function dirTo(from: Pt, to: Pt): Dir {
  * the previous tile to the next over STEP_TIME. While stepping, x/y already
  * hold the destination tile, so nobody else can step into it.
  */
-export class Player {
+export class Walker {
   x: number;
   y: number;
   facing: Dir = 'down';
@@ -105,6 +116,34 @@ export class Player {
     this.t = 0;
     this.foot ^= 1;
     return true;
+  }
+
+  /** Appear mid-step, walking in from (fromX, fromY), e.g. from off the map. */
+  enterFrom(fromX: number, fromY: number) {
+    this.fromX = fromX;
+    this.fromY = fromY;
+    this.facing = dirTo({ x: fromX, y: fromY }, this);
+    this.moving = true;
+    this.t = 0;
+  }
+
+  /** Take one step ignoring collision (e.g. walking out the entrance, off the map). */
+  forceStep(dir: Dir) {
+    const [sx, sy] = DELTA[dir];
+    this.route = [];
+    this.tapped = null;
+    this.facing = dir;
+    this.fromX = this.x;
+    this.fromY = this.y;
+    this.x += sx;
+    this.y += sy;
+    this.moving = true;
+    this.t = 0;
+    this.foot ^= 1;
+  }
+
+  get isMoving() {
+    return this.moving;
   }
 
   /** Position in tiles, interpolated mid-step. */

@@ -288,6 +288,15 @@ export function drawAlarm(ctx: Ctx, x: number, y: number, ringing: boolean, time
   rect(ctx, x + 3, y + 2, 3, 3, on ? C.alarmRed : C.whiteShade);
 }
 
+/** Gold coin (wallet icon). */
+export function drawCoin(ctx: Ctx, cx: number, cy: number) {
+  disc(ctx, cx, cy, 5, C.outline);
+  disc(ctx, cx, cy, 4, '#f4c542');
+  disc(ctx, cx, cy, 2, '#d9a520');
+  rect(ctx, cx - 2, cy - 3, 2, 1, '#fff3b0');
+  rect(ctx, cx, cy - 1, 1, 3, '#fff3b0');
+}
+
 // ---------- Tiny versions for the restaurant map ----------
 
 const MINI: Record<Layer, [h: number, color: string]> = {

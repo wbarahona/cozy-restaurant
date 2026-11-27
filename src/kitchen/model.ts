@@ -66,6 +66,8 @@ export class Kitchen {
   readonly tables = new Map<string, Burger>();
   /** What the chef is carrying. */
   holding: Burger | null = null;
+  /** The restaurant's money. */
+  money = 0;
 
   constructor(map: { positionsOf(ch: string): Positioned[] }) {
     for (const { x, y } of map.positionsOf('G')) {
@@ -88,6 +90,11 @@ export class Kitchen {
   }
   setTableBurger(x: number, y: number, burger: Burger) {
     this.tables.set(key(x, y), burger);
+  }
+  takeTableBurger(x: number, y: number): Burger | undefined {
+    const b = this.tables.get(key(x, y));
+    this.tables.delete(key(x, y));
+    return b;
   }
 
   update(dt: number) {
