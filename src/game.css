@@ -306,3 +306,80 @@ canvas {
   opacity: 0.4;
   cursor: default;
 }
+
+/* ---------- HUD (top bar) ---------- */
+
+.hud {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: calc(var(--px) * 20);
+  pointer-events: none;
+}
+
+.hud-money {
+  position: absolute;
+  top: calc(var(--px) * 4);
+  left: calc(var(--px) * 16);
+  font-size: calc(var(--px) * 9);
+  font-weight: 700;
+  color: #ffd75e;
+  transform-origin: left center;
+}
+
+.hud-clock {
+  position: absolute;
+  top: calc(var(--px) * 5.5);
+  left: calc(var(--px) * 70);
+  font-size: calc(var(--px) * 7);
+  font-weight: 700;
+  color: #fff8e7;
+  white-space: nowrap;
+}
+
+.hud-btn {
+  top: calc(var(--px) * 3);
+  right: calc(var(--px) * 3);
+  padding: calc(var(--px) * 1) calc(var(--px) * 5);
+  font-size: calc(var(--px) * 7);
+  box-shadow: 0 calc(var(--px) * 1) 0 #3b2a20;
+}
+
+/* ---------- End-of-day summary ---------- */
+
+.summary-panel {
+  top: calc(var(--px) * 60);
+  left: 50%;
+  translate: -50% 0;
+  width: calc(var(--px) * 150);
+  padding: calc(var(--px) * 7);
+  text-align: center;
+  background: #fff8e7;
+  border: calc(var(--px) * 1) solid #3b2a20;
+  border-radius: calc(var(--px) * 4);
+  box-shadow: 0 calc(var(--px) * 2) 0 #3b2a20;
+}
+
+.summary-title {
+  font-size: calc(var(--px) * 11);
+  font-weight: 700;
+}
+
+.summary-sub {
+  font-size: calc(var(--px) * 6);
+  opacity: 0.7;
+}
+
+.summary-list {
+  margin-top: calc(var(--px) * 6);
+  text-align: left;
+}
+
+.summary-row {
+  display: flex;
+  justify-content: space-between;
+  padding: calc(var(--px) * 1.5) 0;
+  font-size: calc(var(--px) * 7);
+  border-bottom: calc(var(--px) * 0.5) dashed #c9b896;
+}

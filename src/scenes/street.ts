@@ -8,7 +8,10 @@ import { TapOrDrag } from '../kitchen/drag';
 import { COLUMNS, STREET_NAME, type BlockKind, type Lot } from '../street/layout';
 import { sideOf, type Offer, type Side, type Street } from '../street/model';
 import { chimneyAt, drawBuilding, drawEmptyLot, drawGround, drawRoad, LOT, type Joins } from '../street/draw';
-import { HEADER_H } from './closeup';
+import { StreetLife, drawDrains, drawLamps, drawLampGlow, type RoadGeo } from '../street/life';
+import { applyWash, glow, lightAt } from '../game/lighting';
+import type { Clock } from '../game/clock';
+import { facesStreetDown } from '../street/layout';
 
 const MARGIN_X = 12;
 const WORLD_W = MARGIN_X * 2 + COLUMNS * LOT;
@@ -18,6 +21,9 @@ const ROAD_H = 44;
 /** y of each lot row: two rows north of the road, two south. */
 const ROW_Y = [TOP, TOP + LOT, TOP + LOT * 2 + ROAD_H, TOP + LOT * 3 + ROAD_H];
 const ROAD_Y = TOP + LOT * 2;
+/** Road measurements, shared with the street life (cars, pedestrians). */
+export const STREET_GEO: RoadGeo = { roadY: ROAD_Y, roadH: ROAD_H, width: WORLD_W };
+
 const KIND_NAME: Record<BlockKind, string> = { kitchen: 'Kitchen', messhall: 'Dining hall' };
 
 /** Bird's-eye view of the street. Drag to scroll, tap lots to buy, tap your place to go in. */
@@ -33,13 +39,16 @@ export class StreetScene implements Scene {
   /** Rebuild the restaurant interior after a purchase. */
   private readonly onPurchase: () => void;
   private readonly smoke = new Smoke();
+  private readonly clock: Clock;
+  private readonly geo = STREET_GEO;
+  /** Cars and pedestrians. Kept between visits so the street doesn't reset. */
+  private readonly life: StreetLife;
   private readonly press = new TapOrDrag<{ x: number; scroll: number }>();
   private dragFrom: { x: number; scroll: number } | null = null;
   private scroll: number;
   private time = 0;
   private labels: { el: HTMLDivElement; worldX: number }[] = [];
   private placedFor = NaN;
-  private wallet!: HTMLDivElement;
   private offer: Offer | null = null;
   private panel: HTMLDivElement | null = null;
 
@@ -51,7 +60,11 @@ export class StreetScene implements Scene {
     onPurchase: () => void,
     kitchenOf: (side: Side) => Kitchen | undefined,
     enterBranch: (side: Side) => void,
+    clock: Clock,
+    life: StreetLife,
   ) {
+    this.clock = clock;
+    this.life = life;
     this.purse = purse;
     this.kitchenOf = kitchenOf;
     this.enterBranch = enterBranch;
@@ -64,20 +77,29 @@ export class StreetScene implements Scene {
     this.scroll = this.clampScroll(MARGIN_X + mine.col * LOT + LOT / 2 - VIEW_W / 2);
   }
 
+  get hud() {
+    return { label: 'Inside', action: this.close };
+  }
+
   enter() {
-    this.ui.text('title', STREET_NAME);
-    this.ui.button('×', 'btn-close', this.close);
     this.ui.text('hint hint-center', 'Tap an empty lot to buy · tap your place to go in', undefined, 279);
-    this.wallet = this.ui.text('wallet street-wallet', '');
     if (import.meta.env.DEV) {
       // Test money, only when running `npm run dev`.
       this.ui.button('+$1000', 'btn-dev-money', () => {
         this.purse.money += 1000;
-        this.ui.bump(this.wallet);
+        this.ui.hud.bumpMoney();
         this.refreshPanel();
       });
     }
     this.buildLabels();
+    this.updateDoors();
+  }
+
+  /** Pedestrians head for the doors of street-facing dining halls. */
+  private updateDoors() {
+    const doorsOn = (row: number) =>
+      this.street.lots.filter((l) => l.row === row && l.kind === 'messhall').map((l) => this.lotX(l) + LOT / 2);
+    this.life.doors = { north: doorsOn(1), south: doorsOn(2) };
   }
 
   // ---------- Labels ----------
@@ -177,7 +199,8 @@ export class StreetScene implements Scene {
     this.onPurchase();
     this.closeOffer();
     this.buildLabels();
-    this.ui.bump(this.wallet);
+    this.updateDoors();
+    this.ui.hud.bumpMoney();
     this.ui.toast('Bought! Your restaurant grows');
   }
 
@@ -239,7 +262,6 @@ export class StreetScene implements Scene {
 
   update(dt: number) {
     this.time += dt;
-    setText(this.wallet, `$${this.purse.money}`);
 
     // Rivals are always busy; your chimneys smoke only while you cook.
     const heat = (side: Side) => {
@@ -255,6 +277,7 @@ export class StreetScene implements Scene {
       else if (h.cooking) this.smoke.spray(dt, h.burning ? 8 : 2 + h.cooking, c.x, c.y, h.burning);
     }
     this.smoke.update(dt);
+    this.life.update(dt);
 
     if (this.scroll !== this.placedFor) {
       this.placedFor = this.scroll;
@@ -266,15 +289,33 @@ export class StreetScene implements Scene {
     drawGround(ctx, VIEW_W, VIEW_H);
     drawRoad(ctx, ROAD_Y, ROAD_H, VIEW_W, this.scroll);
 
+    const light = lightAt(this.clock.minutes);
+    const lampsOn = light.lamps > 0.5;
+
     ctx.save();
     ctx.translate(-Math.round(this.scroll), 0);
+    drawDrains(ctx, this.geo);
     for (const lot of this.street.lots) {
       const x = this.lotX(lot);
       const y = ROW_Y[lot.row];
       if (lot.owner) drawBuilding(ctx, x, y, lot, this.joinsOf(lot));
       else drawEmptyLot(ctx, x, y);
     }
+    this.life.drawCars(ctx, lampsOn);
+    this.life.drawPeople(ctx);
+    drawLamps(ctx, this.geo, lampsOn);
     this.smoke.draw(ctx);
+    ctx.restore();
+
+    // Time of day: tint everything, then let the lights shine through.
+    applyWash(ctx, light, 0, 0, VIEW_W, VIEW_H);
+    ctx.save();
+    ctx.translate(-Math.round(this.scroll), 0);
+    if (light.lamps > 0) {
+      drawLampGlow(ctx, this.geo, light.lamps);
+      this.life.drawCarLights(ctx, light.lamps);
+      this.drawLitWindows(ctx, light.lamps);
+    }
 
     // Blinking outline on the lot(s) being offered.
     if (this.offer && Math.floor(this.time * 3) % 2 === 0) {
@@ -293,11 +334,22 @@ export class StreetScene implements Scene {
     drawArrow(ctx, this.lotX(mine) + LOT / 2, ROW_Y[mine.row] - 2 + Math.round(Math.abs(Math.sin(this.time * 4)) * 3));
     ctx.restore();
 
-    // Header bar on top, wallet strip at the bottom.
-    rect(ctx, 0, 0, VIEW_W, HEADER_H, C.woodDark);
-    rect(ctx, 0, HEADER_H, VIEW_W, 1, C.outline);
-    rect(ctx, 0, VIEW_H - 24, VIEW_W, 24, C.woodDark);
-    rect(ctx, 0, VIEW_H - 25, VIEW_W, 1, C.outline);
-    drawCoin(ctx, 10, VIEW_H - 12);
+  }
+
+  /** Warm light from shop windows and skylights after dark. */
+  private drawLitWindows(ctx: CanvasRenderingContext2D, power: number) {
+    for (const lot of this.street.lots) {
+      if (!lot.owner || lot.kind !== 'messhall') continue;
+      const x = this.lotX(lot);
+      const y = ROW_Y[lot.row];
+      const north = facesStreetDown(lot.row);
+      // Skylights.
+      for (const sx of [x + 14, x + 34]) glow(ctx, sx, y + (north ? 14 : 22), 6, power);
+      // Shop-front windows and door, facing the street.
+      if (lot.row === 1 && !this.joinsOf(lot).down) {
+        const wy = y + LOT - 5;
+        for (const wx of [x + 11, x + 24, x + 37]) glow(ctx, wx, wy, 7, power);
+      }
+    }
   }
 }

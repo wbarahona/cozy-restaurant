@@ -182,46 +182,71 @@ const brickA = ['zzzzzzzzzzzzzzzz', 'zuuuuuuuzuuuuuuu', 'zuuuuuuuzuuuuuuu', 'zuu
 const brickB = ['zzzzzzzzzzzzzzzz', 'uuuuzuuuuuuuzuuu', 'uuuuzuuuuuuuzuuu', 'uuuuzuuuuuuuzuuu'];
 export const KITCHEN_WALL = [...brickA, ...brickB, ...brickA, ...brickB];
 
+// 16 wide, 24 tall: stands against the wall, its top peeking over it (3/4 view).
 export const FRIDGE = [
   '.oooooooooooooo.',
-  'oiiiiiiiiiiiiivo',
+  'oiiiiiiiiiiiiiio',
+  'oiiiiiiiiiiiiiio',
+  'oooooooooooooooo',
   'oiiiiiiiiiiiiivo',
   'oiiiiiiiiiiioivo',
   'oiiiiiiiiiiioivo',
+  'oiiiiiiiiiiiiivo',
   'oiiiiiiiiiiiiivo',
   'ovvvvvvvvvvvvvvo',
   'oiiiiiiiiiiiiivo',
   'oiiiiiiiiiiioivo',
   'oiiiiiiiiiiioivo',
   'oiiiiiiiiiiioivo',
+  'oiiiiiiiiiiioivo',
+  'oiiiiiiiiiiiiivo',
+  'oiiiiiiiiiiiiivo',
+  'oiiiiiiiiiiiiivo',
   'oiiiiiiiiiiiiivo',
   'oiiiiiiiiiiiiivo',
   'ovvvvvvvvvvvvvvo',
   'oooooooooooooooo',
-  '.o............o.',
-];
+  '.oo..........oo.',
+  '................',
+]
 
+// 16 wide, 30 tall: an extractor hood and duct on the wall (rows 0-13),
+// then the stove flush against the wall: grill top, then the oven front.
 export const GRILL = [
+  '.....oMMMMo.....',
+  '.....oSMMMo.....',
+  '.....oSMMMo.....',
+  '.....oSMMMo.....',
+  '.....oSMMMo.....',
+  '.....oSMMMo.....',
+  '...oooooooooo...',
+  '..oSSSSSSSSSSo..',
+  '.oSSSSSSSSSSSSo.',
+  'oSSSSSSSSSSSSSSo',
+  'oMMMMMMMMMMMMMMo',
+  'oooooooooooooooo',
+  '................',
   '................',
   'oooooooooooooooo',
-  'oNNNNNNNNNNNNNNo',
   'oNBNBNBNBNBNBNNo',
   'oNBNBNBNBNBNBNNo',
   'oNBNBNBNBNBNBNNo',
   'oNBNBNBNBNBNBNNo',
   'oNNNNNNNNNNNNNNo',
-  'oooooooooooooooo',
   'oMMMMMMMMMMMMMMo',
+  'oooooooooooooooo',
   'oMMNMMMMMMMMNMMo',
-  'oMMMMMMMMMMMMMMo',
-  'oMMMMMMMMMMMMMMo',
+  'oMooooooooooooMo',
+  'oMoNNNNNNNNNNoMo',
+  'oMoNNNNNNNNNNoMo',
+  'oMooooooooooooMo',
   'oMMMMMMMMMMMMMMo',
   'oooooooooooooooo',
   '................',
-];
+]
 
+// Flush against the wall: worktop (rows 0-6), then the cabinet front.
 export const COUNTER = [
-  '................',
   'oooooooooooooooo',
   'oSSSSSSSSSSSSSSo',
   'oSSSSSSSSSSSSSSo',
@@ -234,10 +259,11 @@ export const COUNTER = [
   'offffffooffffffo',
   'offffffffffffffo',
   'offffffffffffffo',
+  'offffffffffffffo',
   'oeeeeeeeeeeeeeeo',
   'oooooooooooooooo',
   '................',
-];
+]
 
 // ---------- Swinging door animation ----------
 // The panel swings toward the hinge (left), revealing the kitchen floor behind.

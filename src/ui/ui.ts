@@ -5,7 +5,11 @@ export const gp = (n: number) => `calc(var(--px) * ${n})`;
  * HTML overlay on top of the canvas: buttons and text in Google Sans.
  * Each scene adds its elements on enter; they're wiped on scene change.
  */
+import { Hud } from './hud';
+
 export class UI {
+  /** The top bar (money, clock, view switch). Survives scene changes. */
+  readonly hud: Hud;
   private readonly layer: HTMLDivElement;
   private readonly toastEl: HTMLDivElement;
   private toastTimer = 0;
@@ -16,6 +20,7 @@ export class UI {
     this.toastEl = document.createElement('div');
     this.toastEl.className = 'ui-toast';
     root.append(this.layer, this.toastEl);
+    this.hud = new Hud(root);
   }
 
   clear() {

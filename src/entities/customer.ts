@@ -35,6 +35,8 @@ export class Customer {
   burger: Burger | null = null;
   /** Called when the customer pays, right after finishing their food. */
   onPay: ((payment: Payment) => void) | null = null;
+  /** Called when the customer gives up waiting. */
+  onGrumpy: (() => void) | null = null;
 
   private readonly door: Pt;
   /** Which way is out through the entrance (down on the north side, up on the south). */
@@ -112,7 +114,10 @@ export class Customer {
         break;
       case 'seated':
         this.waited += dt;
-        if (this.waited >= PATIENCE) this.leave('grumpy');
+        if (this.waited >= PATIENCE) {
+          this.onGrumpy?.();
+          this.leave('grumpy');
+        }
         break;
       case 'eating':
         this.timer -= dt;

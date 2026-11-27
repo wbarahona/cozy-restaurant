@@ -2,7 +2,8 @@
 import { VIEW_W, VIEW_H } from '../engine/screen';
 import { C, rect } from '../kitchen/draw';
 
-export const HEADER_H = 24;
+/** Same height as the top bar (HUD), which sits on top of it. */
+export const HEADER_H = 20;
 export const TRAY_Y = 262;
 
 export function drawBackdrop(ctx: CanvasRenderingContext2D) {

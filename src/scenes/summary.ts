@@ -1,0 +1,67 @@
+import type { Scene } from '../engine/scene';
+import { VIEW_W, VIEW_H } from '../engine/screen';
+import type { UI } from '../ui/ui';
+import type { DayStats } from '../game/stats';
+import { C, rect } from '../kitchen/draw';
+
+/** Closing time: a quiet night view and the day's numbers. */
+export class SummaryScene implements Scene {
+  private readonly ui: UI;
+  private readonly day: number;
+  private readonly stats: DayStats;
+  private readonly onNextDay: () => void;
+  private time = 0;
+
+  constructor(ui: UI, day: number, stats: DayStats, onNextDay: () => void) {
+    this.ui = ui;
+    this.day = day;
+    this.stats = stats;
+    this.onNextDay = onNextDay;
+  }
+
+  enter() {
+    const s = this.stats;
+    const panel = this.ui.panel('summary-panel');
+    const rows: [string, string][] = [
+      ['Customers served', `${s.served}`],
+      ['Earned', `$${s.earned}`],
+      ['Tips (included)', `$${s.tips}`],
+      ['Burnt burgers', `${s.burnt}`],
+      ['Left grumpy', `${s.grumpy}`],
+    ];
+    panel.innerHTML = `<div class="summary-title">Day ${this.day} is over</div><div class="summary-sub">Closed at 10:00 PM · time to rest</div>`;
+    const list = document.createElement('div');
+    list.className = 'summary-list';
+    for (const [k, v] of rows) {
+      const row = document.createElement('div');
+      row.className = 'summary-row';
+      row.innerHTML = `<span></span><b></b>`;
+      row.children[0].textContent = k;
+      row.children[1].textContent = v;
+      list.append(row);
+    }
+    panel.append(list);
+    const actions = document.createElement('div');
+    actions.className = 'buy-row';
+    panel.append(actions);
+    this.ui.button(`Open day ${this.day + 1}`, 'btn-buy', this.onNextDay, actions);
+  }
+
+  update(dt: number) {
+    this.time += dt;
+  }
+
+  render(ctx: CanvasRenderingContext2D) {
+    // Night sky with twinkling stars.
+    rect(ctx, 0, 0, VIEW_W, VIEW_H, '#1c2340');
+    for (let i = 0; i < 40; i++) {
+      const x = (i * 53) % VIEW_W;
+      const y = 24 + ((i * 97) % (VIEW_H - 40));
+      if (Math.sin(this.time * 2 + i) > -0.3) rect(ctx, x, y, 1, 1, i % 5 ? '#c9d1ff' : C.white);
+    }
+  }
+
+  down() {}
+  move() {}
+  up() {}
+}

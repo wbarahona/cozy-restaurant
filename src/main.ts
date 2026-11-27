@@ -12,9 +12,16 @@ import { Kitchen } from './kitchen/model';
 import { WorldScene } from './scenes/world';
 import { StoveScene } from './scenes/stove';
 import { CounterScene } from './scenes/counter';
-import { StreetScene } from './scenes/street';
+import { StreetScene, STREET_GEO } from './scenes/street';
 import { Street, type Side } from './street/model';
 import type { Wallet } from './kitchen/economy';
+import { Clock, CLOSE } from './game/clock';
+import { DayStats } from './game/stats';
+import { SummaryScene } from './scenes/summary';
+import { StreetLife } from './street/life';
+import { applyWash, lightAt } from './game/lighting';
+import { VIEW_W, VIEW_H } from './engine/screen';
+import { HUD_H } from './ui/hud';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const { canvas, ctx, ui: uiRoot } = createScreen(app);
@@ -22,6 +29,10 @@ const ui = new UI(uiRoot);
 
 const street = new Street();
 const purse: Wallet = { money: 0 };
+const clock = new Clock();
+const stats = new DayStats();
+// Cars and pedestrians, kept between street visits.
+const streetLife = new StreetLife(STREET_GEO);
 
 let scene: Scene;
 function go(next: Scene) {
@@ -29,6 +40,7 @@ function go(next: Scene) {
   ui.clear();
   scene = next;
   next.enter?.();
+  ui.hud.setButton(next.hud);
 }
 
 // One WorldScene per branch (side of the street), created when first visited.
@@ -41,11 +53,19 @@ function branch(side: Side): WorldScene {
   if (!w) {
     const kitchen = new Kitchen();
     const back = () => go(w!);
-    w = new WorldScene(street, side, kitchen, purse, ui, {
+    w = new WorldScene(
+      street,
+      side,
+      kitchen,
+      purse,
+      ui,
+      {
       openStove: (stove) => go(new StoveScene(kitchen, stove, ui, back)),
       openCounter: (counter) => go(new CounterScene(kitchen, counter, ui, back)),
       openStreet,
-    });
+      },
+      { clock, stats },
+    );
     branches.set(side, w);
   }
   return w;
@@ -66,6 +86,8 @@ function openStreet() {
       () => branches.forEach((w) => w.rebuild()), // the building grew
       (side) => branches.get(side)?.kitchen,
       enterBranch,
+      clock,
+      streetLife,
     ),
   );
 }
@@ -74,11 +96,42 @@ enterBranch('north');
 
 listenPointer(app, canvas, () => scene, unlockAudio);
 
+// Dev only (`npm run dev`): tap the clock to jump ahead one hour.
+if (import.meta.env.DEV) {
+  const clockEl = uiRoot.querySelector<HTMLElement>('.hud-clock')!;
+  clockEl.style.pointerEvents = 'auto';
+  clockEl.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    clock.minutes = Math.min(CLOSE, clock.minutes + 60);
+  });
+}
+
+// 22:00: everyone goes home, the day's summary, then a new day at 7:00.
+let summary: SummaryScene | null = null;
+function closeUp() {
+  branches.forEach((w) => w.closeForTheDay());
+  summary = new SummaryScene(ui, clock.day, stats, () => {
+    summary = null;
+    clock.nextDay();
+    stats.reset();
+    go(active);
+  });
+  go(summary);
+}
+
 // The branch you're in keeps running whatever screen is open: patties keep
 // cooking, customers keep waiting and arriving while you're at the stove.
 let alarmCooldown = 0;
 startLoop(
   (dt) => {
+    ui.hud.update(purse.money, clock.day, clock.time);
+    if (summary) {
+      summary.update(dt);
+      return;
+    }
+    clock.update(dt);
+    if (clock.closed) return closeUp();
+
     active.kitchen.update(dt);
     alarmCooldown -= dt;
     if (active.kitchen.burning && alarmCooldown <= 0) {
@@ -88,6 +141,15 @@ startLoop(
     }
     active.update(dt);
     if (scene !== active) scene.update(dt);
+    ui.hud.update(purse.money, clock.day, clock.time);
   },
-  () => scene.render(ctx),
+  () => {
+    scene.render(ctx);
+    // Close-ups are indoors with the lights on: time of day only tints gently.
+    // (The street and the restaurant view light themselves.)
+    if (!(scene instanceof StreetScene) && !(scene instanceof WorldScene) && !summary) {
+      applyWash(ctx, lightAt(clock.minutes, 0.35), 0, HUD_H, VIEW_W, VIEW_H - HUD_H);
+    }
+    ui.hud.draw(ctx, clock.minutes >= 19 * 60);
+  },
 );

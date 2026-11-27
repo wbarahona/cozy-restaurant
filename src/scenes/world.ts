@@ -8,12 +8,15 @@ import { Doors } from '../world/doors';
 import { TileMap } from '../world/tilemap';
 import { buildInterior, ownedSpan, BLOCK_W } from '../world/interior';
 import type { Side, Street } from '../street/model';
+import type { Clock } from '../game/clock';
+import type { DayStats } from '../game/stats';
 import { TILE } from '../world/tiles';
 import type { Pt } from '../world/pathfind';
 import { setText, type UI } from '../ui/ui';
 import { pattyBurnt, type Counter, type Kitchen, type Stove } from '../kitchen/model';
 import { C, cookColor, drawAlarm, drawCoin, drawMiniBurger, rect, Smoke } from '../kitchen/draw';
 import { total, type Payment, type Wallet } from '../kitchen/economy';
+import { applyWash, daylight, lightAt } from '../game/lighting';
 import { Customer, IMPATIENT_AT, type Seat } from '../entities/customer';
 import { drawGrumpyBubble, drawHeartBubble, drawOrderBubble } from '../entities/bubbles';
 
@@ -43,6 +46,8 @@ export class WorldScene implements Scene {
   readonly side: Side;
   readonly kitchen: Kitchen;
   private readonly purse: Wallet;
+  private readonly clock: Clock;
+  private readonly stats: DayStats;
   private readonly ui: UI;
   private readonly actions: WorldActions;
   private readonly collision: Collision;
@@ -65,10 +70,19 @@ export class WorldScene implements Scene {
   private nextArrival = 2;
   /** True while this scene is on screen (it also runs in the background). */
   private visible = false;
-  private wallet: HTMLDivElement | null = null;
 
   /** One branch of your restaurant: the side of the street it's on, its own kitchen, shared money. */
-  constructor(street: Street, side: Side, kitchen: Kitchen, purse: Wallet, ui: UI, actions: WorldActions) {
+  constructor(
+    street: Street,
+    side: Side,
+    kitchen: Kitchen,
+    purse: Wallet,
+    ui: UI,
+    actions: WorldActions,
+    game: { clock: Clock; stats: DayStats },
+  ) {
+    this.clock = game.clock;
+    this.stats = game.stats;
     this.street = street;
     this.side = side;
     this.kitchen = kitchen;
@@ -124,15 +138,23 @@ export class WorldScene implements Scene {
     return clamp(x, left, left + width - VIEW_W);
   }
 
+  get hud() {
+    return { label: 'Street', action: () => this.actions.openStreet() };
+  }
+
   enter() {
     this.visible = true;
-    this.ui.button('Street', 'btn-street', () => this.actions.openStreet());
-    this.wallet = this.ui.text('wallet', `$${this.purse.money}`);
   }
 
   leave() {
     this.visible = false;
-    this.wallet = null;
+  }
+
+  /** Closing time: everyone still inside heads home. */
+  closeForTheDay() {
+    for (const c of this.customers) this.collision.remove(c.walker);
+    this.customers = [];
+    this.nextArrival = 2;
   }
 
   /** A customer finished eating and paid. */
@@ -140,10 +162,13 @@ export class WorldScene implements Scene {
     const amount = total(p);
     this.purse.money += amount;
     const note = p.burnt ? 'burnt · no tip' : `tip $${p.tip}`;
-    if (this.visible && this.wallet) {
+    this.stats.served++;
+    this.stats.earned += amount;
+    this.stats.tips += p.tip;
+    if (p.burnt) this.stats.burnt++;
+    if (this.visible) {
       this.ui.floatText([`+$${amount}`, note], this.offsetX + c.seat.x * TILE + 8, this.offsetY + c.seat.y * TILE - 22);
-      setText(this.wallet, `$${this.purse.money}`);
-      this.ui.bump(this.wallet);
+      this.ui.hud.bumpMoney();
     } else {
       this.ui.toast(`A customer paid $${amount} (${note})`);
     }
@@ -244,10 +269,12 @@ export class WorldScene implements Scene {
       const free = this.seats.filter((s) => !taken.has(`${s.x},${s.y}`));
       const open = this.entrances.filter((e) => !this.collision.isOccupied(e.x, e.y));
       const door = open[Math.floor(Math.random() * open.length)];
-      const roomForOrder = this.pendingOrders < MAX_PENDING_ORDERS;
+      // No new customers after last call.
+      const roomForOrder = this.pendingOrders < MAX_PENDING_ORDERS && !this.clock.lastCall;
       if (roomForOrder && free.length && door) {
         const c = new Customer(free[Math.floor(Math.random() * free.length)], door, this.collision, this.side === 'north' ? 'down' : 'up');
         c.onPay = (p) => this.pay(c, p);
+        c.onGrumpy = () => this.stats.grumpy++;
         this.collision.add(c.walker);
         this.customers.push(c);
         const [min, max] = ARRIVAL_EVERY;
@@ -298,8 +325,8 @@ export class WorldScene implements Scene {
 
     // Fire alarm on the kitchen wall, above the first stove.
     const first = this.kitchen.stoves.values().next().value;
-    // On the wall tile right above the stove (works for both sides of the street).
-    if (first) drawAlarm(ctx, ox + first.x * TILE + 3, oy + (first.y - 1) * TILE + 4, this.kitchen.burning, this.time);
+    // On the wall beside the stove's extractor hood (works for both sides of the street).
+    if (first) drawAlarm(ctx, ox + (first.x + 1) * TILE + 3, oy + (first.y - 1) * TILE + 4, this.kitchen.burning, this.time);
 
     if (this.chef.tapped) this.drawTargetMarker(ctx, this.chef.tapped);
 
@@ -311,7 +338,45 @@ export class WorldScene implements Scene {
     people.sort((a, b) => a.y - b.y).forEach((p) => p.draw());
 
     this.smoke.draw(ctx);
-    drawCoin(ctx, 10, 10); // wallet icon (amount is HTML text beside it)
+    // Indoors the lights are always on: time of day only tints gently, the
+    // room sits a little in the shade, and by day sun pours in at the front.
+    const span = ownedSpan(this.street.lots, this.side);
+    const area = [this.offsetX + span.from * TILE, this.offsetY, (span.to - span.from) * TILE, this.map.image.height] as const;
+    applyWash(ctx, lightAt(this.clock.minutes, 0.35), ...area);
+    applyWash(ctx, { wash: 'rgb(228,221,210)', lamps: 0 }, ...area);
+    const sun = daylight(this.clock.minutes);
+    if (sun > 0) this.drawSunbeams(ctx, sun);
+  }
+
+  /**
+   * Slanted beams of sunlight from the front windows and door of each
+   * street-side dining hall. North of the road the front is the bottom edge
+   * (beams reach up); south of it, the top wall (beams fall down).
+   */
+  private drawSunbeams(ctx: CanvasRenderingContext2D, sun: number) {
+    const north = this.side === 'north';
+    const frontRow = north ? 1 : 2;
+    const fronts = this.street.lots.filter((l) => l.owner?.player && l.row === frontRow);
+    const edgeY = this.offsetY + (north ? this.map.height * TILE : 2 * TILE);
+    const LEN = 46;
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.fillStyle = '#fff0c0';
+    for (const lot of fronts) {
+      const blockX = this.offsetX + lot.col * BLOCK_W * TILE;
+      // [tile column within the block, beam width]: two windows and the door.
+      for (const [col, w] of [[1, 12], [3, 9], [5, 12]] as const) {
+        const x0 = blockX + col * TILE + (TILE - w) / 2;
+        for (let d = 0; d < LEN; d++) {
+          // Stepped fade (pixel-art style), slanting as the sun comes in.
+          ctx.globalAlpha = sun * 0.2 * (1 - Math.floor((d / LEN) * 4) / 4);
+          const x = Math.round(x0 - d * 0.45);
+          const y = north ? edgeY - 1 - d : edgeY + d;
+          ctx.fillRect(x, y, w, 1);
+        }
+      }
+    }
+    ctx.restore();
   }
 
   private drawChef(ctx: CanvasRenderingContext2D) {

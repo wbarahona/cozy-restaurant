@@ -46,9 +46,11 @@ export class StoveScene implements Scene {
     this.close = close;
   }
 
+  get hud() {
+    return { label: 'Close', action: this.close };
+  }
+
   enter() {
-    this.ui.text('title', 'Stove');
-    this.ui.button('×', 'btn-close', this.close);
     this.readyLabel = this.ui.text('label', '', READY.x + READY.w / 2, READY.y + 4);
     this.ui.text('hint', 'Tap a patty to flip it. Pull the pan when both sides are cooked.', 8, 192).style.width = 'calc(var(--px) * 84)';
   }

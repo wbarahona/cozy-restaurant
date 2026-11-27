@@ -91,7 +91,8 @@ export class TileMap {
         if (tile.under) {
           ctx.drawImage(tile.under, px, py);
           this.drawWallTrim(ctx, tile, x, y, px, py);
-          ctx.drawImage(tile.sprite, px, py);
+          // Tall sprites (the fridge) stand on the tile and rise over the one above.
+          ctx.drawImage(tile.sprite, px, py + TILE - tile.sprite.height);
         } else {
           ctx.drawImage(tile.sprite, px, py);
           this.drawWallTrim(ctx, tile, x, y, px, py);

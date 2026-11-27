@@ -33,9 +33,11 @@ export class CounterScene implements Scene {
     this.close = close;
   }
 
+  get hud() {
+    return { label: 'Close', action: this.close };
+  }
+
   enter() {
-    this.ui.text('title', 'Counter');
-    this.ui.button('×', 'btn-close', this.close);
     this.serveBtn = this.ui.button('Serve', 'btn-serve', () => {
       if (this.kitchen.serve(this.counter)) this.close();
     });
